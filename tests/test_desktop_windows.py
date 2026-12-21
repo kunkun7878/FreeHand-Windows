@@ -13,7 +13,7 @@ BUNDLE_FLAGS = [
     "--workpath", "desktop/.pyinstaller", "--specpath", "desktop/.pyinstaller",
     "--collect-all", "freehand", "--collect-all", "anthropic", "--collect-all", "prompt_toolkit",
     "--collect-all", "rich", "--hidden-import", "freehand.terminal_child",
-    "--hidden-import", "freehand.__main__", "desktop/bundle_entry.py",
+    "--hidden-import", "freehand.__main__", "--python-option", "X utf8", "desktop/bundle_entry.py",
 ]
 
 
@@ -58,7 +58,7 @@ def test_install_ps1_installs_freehand_ai_with_uv_and_falls_back_to_pip():
 def test_bundle_cli_ps1_passes_the_same_pyinstaller_arguments_as_the_shell_script():
     shell = read("desktop/scripts/bundle-cli.sh")
     script = read("desktop/scripts/bundle-cli.ps1")
-    joined = " ".join(shell.replace("\\", " ").split())
+    joined = " ".join(shell.replace("\\", " ").replace(chr(34), "").split())
     assert " ".join(BUNDLE_FLAGS) in joined
     assert 'FREEHAND_HOME="$(mktemp -d)" desktop/runtime/freehand/freehand --version' in shell
 
