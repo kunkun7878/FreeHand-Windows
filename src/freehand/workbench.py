@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from freehand import __version__, attachments, limits, safepath, session, workbench_state
+from freehand import __version__, attachments, limits, safepath, session, winplat, workbench_state
 from freehand.runtime import auth
 from freehand.terminals import Terminal
 
@@ -672,7 +672,7 @@ class Workbench:
                 path.mkdir(parents=True, exist_ok=True)
                 temp = path / ".SKILL.md.tmp"
                 temp.write_text(text, encoding="utf-8")
-                os.replace(temp, target)
+                winplat.replace_retry(temp, target)
             return {"ok": True}
         if action == "repair-config":
             require(data.get("confirm") is True and self.config_problem(), "Only an invalid config can be reset here.")

@@ -42,9 +42,16 @@ except ImportError:  # Windows: no fcntl; the part of it used here lives in free
         fcntl = None  # type: ignore[assignment]
 
 try:
+    from freehand import winplat
+except ImportError:  # the runtime copied on its own into a container, without the package around it
+    winplat = None  # type: ignore[assignment]
+
+try:
     from .. import __version__ as _version
 except (ImportError, ValueError):  # copied into a container, where the package around it is absent
     _version = ""
+
+_replace_file = winplat.replace_retry if winplat is not None else os.replace
 # Some gateways refuse urllib's own "Python-urllib/3.x" (Cloudflare answers 403, error 1010).
 USER_AGENT = f"freehand/{_version}" if _version else "freehand"
 
@@ -199,7 +206,7 @@ class Store:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, path)
+        _replace_file(tmp, path)
         os.chmod(path, 0o600)
 
     def save(self, data: dict[str, Any]) -> None:

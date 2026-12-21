@@ -21,7 +21,7 @@ try:
 except ImportError:  # no flock here: a session cannot be held against another Freehand process
     fcntl = None  # type: ignore[assignment]
 
-from freehand import modelmetadata, safepath
+from freehand import modelmetadata, safepath, winplat
 from freehand.runtime import auth, imagefiles, providers
 from freehand.runtime.agent import DEFAULT_CONFIG, base_model
 
@@ -236,7 +236,7 @@ def _atomic_write_json(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:6]}.tmp")
     tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    winplat.replace_retry(tmp, path)
 
 
 def write_settings(data: dict[str, Any]) -> None:

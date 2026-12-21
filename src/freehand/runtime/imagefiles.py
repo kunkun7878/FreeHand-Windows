@@ -11,6 +11,12 @@ import urllib.parse
 from pathlib import Path
 from typing import Any, Callable
 
+try:
+    from freehand import winplat
+except ImportError:  # the runtime copied on its own into a container, without the package around it
+    winplat = None  # type: ignore[assignment]
+
+_replace_file = winplat.replace_retry if winplat is not None else os.replace
 
 PREFIX = "freehand-image:"
 DIRECTORY = "image-blobs"
@@ -112,7 +118,7 @@ def _store(home: Path, data: bytes) -> str:
         try:
             with file:
                 file.write(data)
-            os.replace(file.name, target)
+            _replace_file(file.name, target)
         finally:
             Path(file.name).unlink(missing_ok=True)
     return PREFIX + digest

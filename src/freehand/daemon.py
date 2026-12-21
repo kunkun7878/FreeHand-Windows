@@ -117,7 +117,7 @@ def ensure(cwd: Path) -> dict[str, Any]:
     log_path = auth.home() / "web.log"
     try:
         if log_path.exists() and log_path.stat().st_size > 5_000_000:
-            os.replace(log_path, auth.home() / "web.log.1")
+            winplat.replace_retry(log_path, auth.home() / "web.log.1")
     except OSError:
         pass
     log_fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
@@ -158,7 +158,7 @@ def serve(cwd: Path) -> int:
         f.write(json.dumps(state))
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp, path)
+    winplat.replace_retry(tmp, path)
     os.chmod(path, 0o600)
 
     def watch() -> None:

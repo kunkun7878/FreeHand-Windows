@@ -86,6 +86,10 @@ except ImportError:                    # the runtime copied on its own (task con
             except (ProcessLookupError, PermissionError):
                 pass
 
+        @staticmethod
+        def replace_retry(src: Any, dst: Any, attempts: int = 25, delay: float = 0.02) -> None:
+            os.replace(src, dst)
+
     winplat = _PosixWinplat  # type: ignore[assignment]
 
 try:                                   # imported as freehand.runtime.agent
@@ -427,7 +431,7 @@ def write_json(path: Path, data: Any) -> bytes:
     raw = (json.dumps(data, indent=1, ensure_ascii=False) + "\n").encode("utf-8")
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_bytes(raw)
-    os.replace(tmp, path)
+    winplat.replace_retry(tmp, path)
     return raw
 
 

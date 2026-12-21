@@ -12,6 +12,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -347,3 +348,23 @@ def child_env(env: dict[str, str] | None = None) -> dict[str, str]:
         out.setdefault("PYTHONUTF8", "1")
         out.setdefault("PYTHONIOENCODING", "utf-8")
     return out
+
+
+def replace_retry(src, dst, attempts: int = 25, delay: float = 0.02) -> None:
+    """os.replace, retried on Windows while another handle has the destination open.
+
+    Windows refuses to replace a file whose other open handle lacked delete sharing (Python's ``open()`` does
+    exactly that), where a POSIX rename over an open file succeeds. Readers hold files only briefly, so a short
+    retry lets an atomic write through instead of failing a concurrent settings or transcript save.
+    """
+    if not IS_WIN:
+        os.replace(src, dst)
+        return
+    for attempt in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay)
