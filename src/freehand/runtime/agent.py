@@ -45,10 +45,48 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-try:
-    import fcntl
-except ImportError:
-    fcntl = None  # type: ignore[assignment]
+try:                                   # the package's shims: flock via LockFileEx on Windows, shell discovery (winplat.py)
+    from freehand import filelock as fcntl
+    from freehand import winplat
+except ImportError:                    # the runtime copied on its own (task containers): stdlib fcntl, POSIX shells only
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None  # type: ignore[assignment]
+
+    class _Shell:
+        """What winplat.Shell carries (kind, path, label) for the shell this runtime finds on POSIX by itself."""
+
+        def __init__(self) -> None:
+            self.kind = "bash"
+            self.label = "bash"
+            self.path = shutil.which("bash") or shutil.which("sh") or "bash"
+
+    class _PosixWinplat:
+        """The POSIX half of freehand.winplat (winplat.py), for a runtime that runs without the rest of the package."""
+
+        IS_WIN = False
+        NO_BASH_HINT = ""
+
+        @staticmethod
+        def detect_shell() -> _Shell:
+            return _Shell()
+
+        @staticmethod
+        def popen_shell(shell: _Shell, command: str, *, cwd: str, stdout: Any = None,
+                        env: dict[str, str] | None = None, stdin: Any = None) -> subprocess.Popen:
+            return subprocess.Popen([shell.path, "-lc", command], cwd=cwd, stdout=stdout, stderr=subprocess.STDOUT,
+                                    stdin=subprocess.DEVNULL if stdin is None else stdin, env=env,
+                                    start_new_session=True)
+
+        @staticmethod
+        def kill_tree(proc: subprocess.Popen, code: int = 1) -> None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+    winplat = _PosixWinplat  # type: ignore[assignment]
 
 try:                                   # imported as freehand.runtime.agent
     from . import auth as _auth
@@ -305,16 +343,49 @@ def tool_specs(user: str = "root", *, interactive: bool = True) -> list[dict[str
     return specs
 
 
+def _bash_tool_description(user: str) -> str:
+    """What the bash tool tells the model it runs. On POSIX the upstream wording, word for word. On Windows the shell
+    the command really goes to (Q5/Q7: Git Bash, PowerShell 7 or Windows PowerShell), what PowerShell changes about
+    exit codes, and what a machine with no shell at all does (Q6). The tool keeps its name `bash` everywhere."""
+    if not winplat.IS_WIN:
+        return (
+            f"Run a bash command (bash -lc) as {user} in the workdir from config.json. Returns combined stdout+stderr and the "
+            "exit code; the process group is killed after timeout_s seconds (default from config.json). For a job that "
+            "should keep running, start it detached and log to a file: nohup CMD > LOG 2>&1 &  then read LOG later."
+        )
+    shell = winplat.detect_shell()
+    if shell is None:
+        return (
+            f"Run a shell command as {user} in the workdir from config.json. No usable shell was found on this machine "
+            f"(neither Git Bash, PowerShell 7 nor Windows PowerShell), so every call fails and nothing runs: "
+            f"{winplat.NO_BASH_HINT} Tell the person about this instead of retrying."
+        )
+    if shell.kind == "bash":
+        return (
+            f"Run a bash command (bash -lc) as {user} in the workdir from config.json; the shell there is "
+            f"{shell.label}. It is Git Bash: POSIX sh syntax and POSIX paths (/c/... for C:) are what it takes, not "
+            "PowerShell. Returns combined stdout+stderr and the exit code; the process tree is killed after timeout_s "
+            "seconds (default from config.json). For a job that should keep running, start it detached and log to a "
+            "file: nohup CMD > LOG 2>&1 &  then read LOG later."
+        )
+    return (
+        f"Run a command in {shell.label} as {user} in the workdir from config.json: no bash was found, so the command "
+        "is PowerShell (-NoLogo -NoProfile -Command), not sh. Write PowerShell syntax: Get-ChildItem, $env:NAME, "
+        "variables expand only in double quotes, and '&&' works only in PowerShell 7. Returns combined stdout+stderr "
+        "and the exit code; the process tree is killed after timeout_s seconds (default from config.json). The exit "
+        "code comes from $LASTEXITCODE, the last native program run: a failing PowerShell cmdlet alone leaves it "
+        "unset (reported as 0), so end a command whose failure must show with '...; if (-not $?) { exit 1 }'. For a "
+        "job that should keep running, start it with Start-Process and redirect its output to a file (nohup CMD & is "
+        "bash only), then read that file later."
+    )
+
+
 def _tool_specs(user: str) -> list[dict[str, Any]]:
     return [
     {
         "type": "function",
         "name": "bash",
-        "description": (
-            f"Run a bash command (bash -lc) as {user} in the workdir from config.json. Returns combined stdout+stderr and the "
-            "exit code; the process group is killed after timeout_s seconds (default from config.json). For a job that "
-            "should keep running, start it detached and log to a file: nohup CMD > LOG 2>&1 &  then read LOG later."
-        ),
+        "description": _bash_tool_description(user),
         "parameters": {
             "type": "object",
             "properties": {
@@ -328,7 +399,12 @@ def _tool_specs(user: str) -> list[dict[str, Any]]:
     ]
 
 
-TOOLS: list[dict[str, Any]] = tool_specs("root")
+def __getattr__(name: str) -> Any:
+    """`TOOLS` is built when first read: on Windows that means probing for a shell (winplat.detect_shell), which a
+    command that only prints --version or lists sessions should not wait for."""
+    if name == "TOOLS":
+        return tool_specs("root")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 # ----------------------------------------------------------------------------------------------------------------- #
@@ -822,10 +898,7 @@ class Agent:
             self._cancel.set()
             proc, resp, abort = self._proc, self._resp, self._abort
         if proc is not None:
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
-                pass
+            winplat.kill_tree(proc)
         if abort is not None:
             try:
                 abort()
@@ -1609,37 +1682,29 @@ class Agent:
             if blocked:
                 return f"bash: blocked by hook: {blocked}"
         t1 = now()
-        shell = shutil.which("bash") or shutil.which("sh") or "bash"
+        shell = winplat.detect_shell()
+        if shell is None:                  # Q6: no bash and no PowerShell found: say so, never fall back silently
+            return (f"bash: no shell was found to run the command in (neither Git Bash, PowerShell 7 nor Windows "
+                    f"PowerShell), so it was not run. {winplat.NO_BASH_HINT}")
         with open(outfile, "wb") as f:
             f.write(f"$ {cmd}\n".encode())
             f.flush()
-            argv = [shell, "-lc", cmd]
-            p = subprocess.Popen(argv, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
-                                 stdin=subprocess.DEVNULL, start_new_session=True, env=env)
+            p = winplat.popen_shell(shell, cmd, cwd=cwd, stdout=f, env=env)
             with self._cancel_lock:
                 self._proc = p
                 cancelled = self._cancel.is_set()
             if cancelled:
-                try:
-                    os.killpg(p.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    pass
+                winplat.kill_tree(p)
             killed = False
             try:
                 rc = self._wait_command(p, timeout)
             except KeyboardInterrupt:          # the person interrupted: the command's own session never sees Ctrl-C
-                try:
-                    os.killpg(p.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+                winplat.kill_tree(p)
                 p.wait()
                 raise
             except subprocess.TimeoutExpired:
                 killed = True
-                try:
-                    os.killpg(p.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+                winplat.kill_tree(p)
                 rc = p.wait()
             finally:
                 with self._cancel_lock:

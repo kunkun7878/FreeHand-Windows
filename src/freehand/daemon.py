@@ -20,11 +20,26 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from freehand import winplat
 from freehand.runtime import auth, pylaunch
 
 # a server with nothing running and no page open this long ends (FREEHAND_WEB_IDLE_S: for tests)
 IDLE_S = float(os.environ.get("FREEHAND_WEB_IDLE_S") or 600)
 START_TIMEOUT_S = 45.0
+
+
+# start_new_session is POSIX only (Python ignores it on Windows), so the background server would otherwise share the
+# console of the app that started it and end with it. A hidden console of its own keeps it alive, and never flashes
+# a window: CREATE_NO_WINDOW with a process group of its own (winplat uses the same pair for bash commands).
+_CREATE_NO_WINDOW = 0x08000000
+_CREATE_NEW_PROCESS_GROUP = 0x00000200
+
+
+def _detached() -> dict[str, Any]:
+    """Popen keywords that make the server outlive this process, in a session or a hidden console of its own."""
+    if winplat.IS_WIN:
+        return {"creationflags": _CREATE_NO_WINDOW | _CREATE_NEW_PROCESS_GROUP}
+    return {"start_new_session": True}             # its own session: it outlives the app
 
 
 def state_path() -> Path:
@@ -110,7 +125,7 @@ def ensure(cwd: Path) -> dict[str, Any]:
         command = ([sys.executable, "web", "--daemon"] if getattr(sys, "frozen", False)
                    else pylaunch.module_command("freehand", "web", "--daemon"))
         subprocess.Popen(command, cwd=str(cwd), stdin=subprocess.DEVNULL, env=pylaunch.child_env(),
-                         stdout=log, stderr=log, start_new_session=True)   # its own session: it outlives the app
+                         stdout=log, stderr=log, **_detached())
     end = time.time() + START_TIMEOUT_S
     while time.time() < end:
         state = read_state()

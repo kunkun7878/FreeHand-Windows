@@ -14,7 +14,7 @@ from typing import Any, Iterable
 from prompt_toolkit.completion import Completer, Completion
 from prompt_toolkit.history import FileHistory
 
-from freehand import attachments
+from freehand import attachments, winplat
 from freehand.runtime.agent import truncate_middle
 from freehand.session import GIT
 
@@ -206,9 +206,44 @@ def find_images(text: str, cwd: Path, max_bytes: int = attachments.OUTPUT_MAX, *
     return images, problems
 
 
+# Windows has no clipboard CLI: WinForms reads the image, GDI+ writes it as PNG to a file named by an environment
+# variable (a console program's stdout would have to carry binary data through a text encoding). -STA gives the
+# clipboard call the single-threaded apartment it needs; the process is started without a console window.
+_WIN_CLIPBOARD_PS = (
+    "$ErrorActionPreference='Stop';"
+    "Add-Type -AssemblyName System.Windows.Forms;"
+    "Add-Type -AssemblyName System.Drawing;"
+    "$img=[System.Windows.Forms.Clipboard]::GetImage();"
+    "if($null -ne $img){$img.Save($env:FREEHAND_CLIPBOARD_PNG,[System.Drawing.Imaging.ImageFormat]::Png);"
+    "$img.Dispose()}"
+)
+
+
+def _windows_clipboard_image() -> bytes | None:
+    """The clipboard's image on Windows as PNG bytes, or None: no image, no PowerShell, or nothing saved in 5 s."""
+    exe = shutil.which("powershell") or os.path.join(os.environ.get("SystemRoot") or "C:/Windows", "System32",
+                                                      "WindowsPowerShell", "v1.0", "powershell.exe")
+    if not os.path.isfile(exe):
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        png = os.path.join(tmp, "clip.png")
+        env = {**os.environ, "FREEHAND_CLIPBOARD_PNG": png}
+        try:
+            subprocess.run([exe, "-NoProfile", "-STA", "-Command", _WIN_CLIPBOARD_PS], capture_output=True,
+                           timeout=5, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except (OSError, subprocess.SubprocessError):
+            return None
+        try:
+            return Path(png).read_bytes() or None
+        except OSError:
+            return None
+
+
 def clipboard_image() -> bytes | None:
     """The image on the clipboard as PNG bytes, or None. macOS reads it with osascript (PNG, or TIFF converted with
-    sips); Linux with wl-paste on Wayland or xclip on X11."""
+    sips); Linux with wl-paste on Wayland or xclip on X11; Windows with WinForms in Windows PowerShell (Q12)."""
+    if sys.platform == "win32":
+        return _windows_clipboard_image()
     try:
         if sys.platform == "darwin":
             with tempfile.TemporaryDirectory() as tmp:
@@ -257,8 +292,10 @@ def run_shell(command: str, cwd: Path, max_chars: int = 40000,
     """Run the person's own `!command` in their shell environment. Returns (exit code, output, middle-truncated).
     *started* is given the process, so that it can be stopped (the page's Esc); it runs in a group of its own, so
     stopping it stops what it started too. *output* gets the output as it comes, for the screen to show it live."""
-    proc = subprocess.Popen(["bash", "-lc", command], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            stdin=subprocess.DEVNULL, start_new_session=True)
+    shell = winplat.detect_shell()
+    if shell is None:                             # Windows without Git Bash or PowerShell: say so, no traceback
+        return 1, winplat.NO_BASH_HINT
+    proc = winplat.popen_shell(shell, command, cwd=cwd, stdout=subprocess.PIPE)
     if started:
         started(proc)
     chunks = output if output is not None else []
@@ -284,6 +321,10 @@ def shown_so_far(chunks: list[bytes], limit: int = 200_000) -> str:
 
 
 def stop_shell(proc: Any) -> None:
+    if winplat.IS_WIN:                            # a Job Object (or taskkill /T): the command's own children too
+        winplat.kill_tree(proc)
+        proc.wait()
+        return
     import signal
     try:
         os.killpg(proc.pid, signal.SIGTERM)

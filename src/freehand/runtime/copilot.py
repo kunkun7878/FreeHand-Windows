@@ -19,6 +19,11 @@ except ImportError:
     import auth
     import pylaunch
 
+try:                                   # the package's shell helpers; absent when the runtime runs on its own
+    from freehand import winplat
+except ImportError:
+    winplat = None  # type: ignore[assignment]
+
 IDLE_SECONDS = 60
 INSTALL = 'Install Copilot support with Python 3.11+: uv tool install --python 3.12 "freehand-ai[copilot]".'
 
@@ -188,10 +193,10 @@ class Bridge:
             return
         try:
             if proc.poll() is None:
-                if os.name == "nt":
-                    proc.kill()
-                else:
+                if winplat is None:                 # the runtime copied on its own: POSIX stdlib kill
                     os.killpg(proc.pid, signal.SIGKILL)
+                else:
+                    winplat.kill_tree(proc)         # the whole process tree (a Job Object on Windows)
             proc.wait(timeout=5)
         except (OSError, subprocess.TimeoutExpired):
             pass

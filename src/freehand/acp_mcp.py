@@ -6,13 +6,10 @@ A separate process group per server lets cancellation stop HTTP requests as well
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import json
-import os
 import queue
 import re
 import shutil
-import signal
 import socket
 import subprocess
 import sys
@@ -22,7 +19,8 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
-from freehand import mcp, session
+from freehand import filelock as fcntl  # flock on POSIX; LockFileEx on Windows (Q11)
+from freehand import mcp, session, winplat
 from freehand.runtime import pylaunch
 
 MAX_BYTES = 16 * 1024 * 1024
@@ -167,8 +165,7 @@ class Slot:
             proc, self.proc = self.proc, None
             if proc:
                 # Killing the whole group also closes any browser/MCP descendants started by the server.
-                with contextlib.suppress(ProcessLookupError):
-                    os.killpg(proc.pid, signal.SIGKILL)
+                winplat.kill_tree(proc)      # the whole tree: any server descendants go too
                 proc.wait()
                 proc.stdin.close()
                 proc.stdout.close()
@@ -237,9 +234,18 @@ class Broker:
         self.slots = {name: Slot(name, spec) for name, spec in specs.items()}
         self.root: Path | None = None
         self.sock: socket.socket | None = None
+        self.thread: threading.Thread | None = None
+        self.path: Path | None = None
         try:
+            if not hasattr(socket, "AF_UNIX"):   # Windows CPython: there is no AF_UNIX socket to reach servers by
+                if specs:
+                    raise ValueError("The MCP servers this ACP client supplied cannot be reached: this "
+                                     "Python has no AF_UNIX sockets (Windows). Configure them in Freehand's "
+                                     "own settings instead.")
+                return                            # no socket: this session's servers are the global ones only
             old = binding(directory, reconnect=True) or {}
-            self.root = Path(tempfile.mkdtemp(prefix="freehand-acp-", dir="/tmp"))
+            # POSIX keeps its short /tmp (a socket path is limited to ~100 bytes); Windows has no /tmp
+            self.root = Path(tempfile.mkdtemp(prefix="freehand-acp-", dir="/tmp" if Path("/tmp").is_dir() else None))
             self.path = self.root / "mcp.sock"
             self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             self.sock.bind(str(self.path))
@@ -303,11 +309,14 @@ class Broker:
 
     def close(self) -> None:
         self.closed.set()
-        self.sock.close()
+        if self.sock:
+            self.sock.close()
         for slot in self.slots.values():
             slot.stop()
-        self.thread.join(1)
-        shutil.rmtree(self.root)
+        if self.thread:
+            self.thread.join(1)
+        if self.root:
+            shutil.rmtree(self.root)
         self.lease.close()
 
 
