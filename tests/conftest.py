@@ -125,6 +125,7 @@ WIN32_SKIPS: dict[str, str] = {
     "tests/test_snapshots.py::test_rewind_keeps_edits_to_other_files_when_the_turn_touched_a_name_git_reads_as_a_glob":
         _STAR_NAME,
     "tests/test_web_files.py::test_invalid_missing_outside_and_symlink_paths_are_refused": _SYMLINK,
+    "tests/test_web_preview.py::test_image_symlink_with_document_name_uses_server_type": _SYMLINK,
     "tests/test_web_files.py::test_programs_cannot_be_opened_and_html_downloads_cannot_execute": _EXEC_BIT,
     "tests/test_trust.py::test_a_trust_entry_edited_by_hand_into_something_else_is_asked_again": _JSON_PATH,
     "tests/test_tui_fixes.py::test_ctrl_o_shows_a_running_command_whole_with_every_line_of_a_heredoc": _TMP_FILE,

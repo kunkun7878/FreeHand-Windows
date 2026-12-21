@@ -51,10 +51,11 @@ function labels(template) {
 }
 
 const ENGLISH = ["File", "New Session", "Open Folder…", "Go Anywhere…", "Settings…", "Edit", "Find…", "Find Next",
-  "Find Previous", "View", "Files", "Git", "Terminal", "Inbox", "Service Health", "Toggle Sidebar", "Help",
-  "Service Health & Recovery", "Check for Updates…"];
+  "Find Previous", "View", "Files", "Git", "Terminal", "Inbox", "Service Health", "Toggle Sidebar", "Window",
+  "Minimize", "Zoom", "Close", "Help", "Service Health & Recovery", "Check for Updates…"];
 const CHINESE = ["文件", "新建会话", "打开文件夹…", "快速跳转…", "设置…", "编辑", "查找…", "查找下一个", "查找上一个",
-  "视图", "文件", "Git", "终端", "收件箱", "服务状态", "切换侧栏", "帮助", "服务状态与恢复", "检查更新…"];
+  "视图", "文件", "Git", "终端", "收件箱", "服务状态", "切换侧栏", "窗口", "最小化", "缩放", "关闭", "帮助",
+  "服务状态与恢复", "检查更新…"];
 
 {
   // No config yet (first start), and a config without the key: English, the source language.

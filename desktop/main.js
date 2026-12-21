@@ -175,6 +175,7 @@ const MENU_WORDS = {
   find: ["Find…", "查找…"], findNext: ["Find Next", "查找下一个"], findPrevious: ["Find Previous", "查找上一个"],
   view: ["View", "视图"], files: ["Files", "文件"], git: ["Git", "Git"], terminal: ["Terminal", "终端"],
   inbox: ["Inbox", "收件箱"], serviceHealth: ["Service Health", "服务状态"],
+  window: ["Window", "窗口"], minimize: ["Minimize", "最小化"], zoom: ["Zoom", "缩放"], close: ["Close", "关闭"],
   toggleSidebar: ["Toggle Sidebar", "切换侧栏"], help: ["Help", "帮助"],
   serviceRecovery: ["Service Health & Recovery", "服务状态与恢复"],
   checkUpdates: ["Check for Updates…", "检查更新…"],
@@ -230,7 +231,11 @@ function buildMenu() {
                                { type: "separator" },
                                { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" },
                                { type: "separator" }, { role: "togglefullscreen" }] },
-    { role: "windowMenu" },
+    // macOS keeps the system's own Window menu (localized by the OS); Windows/Linux get the labelled one
+    ...(mac ? [{ role: "windowMenu" }] : [{ label: t("window"), submenu: [
+      { role: "minimize", label: t("minimize") }, { role: "zoom", label: t("zoom") },
+      { type: "separator" }, { role: "close", label: t("close") },
+    ] }]),
     { label: t("help"), submenu: [
       { label: t("serviceRecovery"), click: () => tell("workbench", "health") },
       { label: t("checkUpdates"), click: async () => {

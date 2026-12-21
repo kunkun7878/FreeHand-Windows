@@ -29,6 +29,16 @@ from freehand.runtime import providers, wsclient
 
 
 def _find_chrome() -> str | None:
+    program_files = os.environ.get("ProgramFiles") or r"C:\Program Files"
+    program_files_x86 = os.environ.get("ProgramFiles(x86)") or r"C:\Program Files (x86)"
+    local_app_data = os.environ.get("LOCALAPPDATA") or ""
+    windows = [
+        os.path.join(program_files, "Google", "Chrome", "Application", "chrome.exe"),
+        os.path.join(program_files_x86, "Google", "Chrome", "Application", "chrome.exe"),
+        os.path.join(local_app_data, "Google", "Chrome", "Application", "chrome.exe"),
+        os.path.join(program_files, "Chromium", "Application", "chrome.exe"),
+        os.path.join(program_files_x86, "Microsoft", "Edge", "Application", "msedge.exe"),
+    ] if sys.platform == "win32" else []
     candidates = [
         os.environ.get("FREEHAND_CHROME") or "",
         "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -37,6 +47,7 @@ def _find_chrome() -> str | None:
         shutil.which("google-chrome-stable") or "",
         shutil.which("chromium") or "",
         shutil.which("chromium-browser") or "",
+        *windows,
     ]
     for path in candidates:
         if path and os.path.isfile(path) and os.access(path, os.X_OK):
