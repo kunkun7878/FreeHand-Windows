@@ -35,8 +35,11 @@ except ImportError:  # standalone runtime
 
 try:
     import fcntl
-except ImportError:  # Windows: refreshes are not serialized across processes
-    fcntl = None  # type: ignore[assignment]
+except ImportError:  # Windows: no fcntl; the part of it used here lives in freehand.filelock
+    try:
+        from freehand import filelock as fcntl
+    except ImportError:  # the runtime copied on its own into a container, without the package around it
+        fcntl = None  # type: ignore[assignment]
 
 try:
     from .. import __version__ as _version
@@ -82,7 +85,8 @@ def home() -> Path:
         _PRIVATE_HOMES.add(key)
         with contextlib.suppress(OSError):
             path.mkdir(parents=True, exist_ok=True, mode=0o700)
-            if path.stat().st_mode & 0o077 and path.stat().st_uid == os.getuid():
+            # Windows has no uid and its mode bits are only the read-only flag: nothing there to tighten.
+            if os.name != "nt" and path.stat().st_mode & 0o077 and path.stat().st_uid == os.getuid():
                 path.chmod(0o700)
     return path
 

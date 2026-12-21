@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import Any, Iterator
 
 try:
-    import fcntl
-except ImportError:
+    from freehand import filelock as fcntl      # fcntl.flock; on Windows LockFileEx, standard library only
+except ImportError:  # no flock here: a session cannot be held against another Freehand process
     fcntl = None  # type: ignore[assignment]
 
 from freehand import modelmetadata, safepath
@@ -759,7 +759,9 @@ def locked(d: Path) -> Iterator[None]:
     # A session that never ran has no lock yet. Create it only inside the managed session folder.
     lock = safepath.check_within(sessions_dir(), d / ".state" / "session.lock")
     lock.parent.mkdir(exist_ok=True)
-    with os.fdopen(os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "r+") as f:
+    # O_NOFOLLOW keeps a link from being taken for the lock file. Windows has no such flag (and no symlink to
+    # replace a file here without the privilege to create one), so the open is the same without it.
+    with os.fdopen(os.open(lock, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600), "r+") as f:
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

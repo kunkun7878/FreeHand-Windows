@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import shlex
 import shutil
 import tempfile
@@ -35,6 +36,13 @@ PKG = Path(__file__).resolve().parents[1]
 RUNTIME = PKG / "runtime"
 PROMPT = PKG / "prompt.md"
 ENV_NOTE = "<environment>\ncwd: /app (the task's container; you are {user})\n</environment>\n\n"
+
+
+def _chmod(path: Path, mode: int) -> None:
+    """Set *mode* where the host has such a thing: on Windows os.chmod only carries the read-only bit, and the
+    task image's own copy of these files is made readable with a chmod inside the container anyway."""
+    if os.name != "nt":
+        path.chmod(mode)
 
 
 def _coerce(raw: str, like: Any) -> Any:
@@ -158,7 +166,7 @@ class FreehandAgent(BaseAgent):
             (tmp / "task.md").write_text(ENV_NOTE.format(user=self._user) + instruction.strip() + "\n", encoding="utf-8")
             # `docker cp` keeps the host mode; a 0600 tempfile would be unreadable for a non-root agent user.
             for f in ("config.json", "task.md"):
-                (tmp / f).chmod(0o644)
+                _chmod(tmp / f, 0o644)
             # Harbor uploads with `docker cp`, which preserves the host uid/gid and mode. When the task image
             # runs the agent as a non-root user (USER in its Dockerfile) those files are unreadable and
             # unwritable for it. Stage the upload and copy it into place as the agent user so it can read
@@ -171,11 +179,11 @@ class FreehandAgent(BaseAgent):
             # predictable mode, instead of inheriting whatever the checkout's umask left behind.
             src = tmp / "harness"
             shutil.copytree(RUNTIME, src, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-            src.chmod(0o755)  # copytree preserves a checkout's private root mode; non-root task users must read it.
+            _chmod(src, 0o755)  # copytree preserves a checkout's private root mode; non-root task users must read it.
             shutil.copy2(PROMPT, tmp / "prompt.md")
             for f in src.rglob("*"):
-                f.chmod(0o755 if (f.is_dir() or f.suffix == ".sh" or f.name == "agent.py") else 0o644)
-            (tmp / "prompt.md").chmod(0o644)
+                _chmod(f, 0o755 if (f.is_dir() or f.suffix == ".sh" or f.name == "agent.py") else 0o644)
+            _chmod(tmp / "prompt.md", 0o644)
             await environment.upload_dir(src, f"{stage}/src")
             await environment.upload_file(tmp / "prompt.md", f"{stage}/prompt.md")
             await environment.upload_file(tmp / "config.json", f"{stage}/config.json")

@@ -358,7 +358,7 @@ def _unlink_socket(path: Path, ident: tuple[int, int] | None) -> None:
 
 def serve_daemon(name: str, spec: dict[str, Any], idle_s: float = DAEMON_IDLE_S) -> int:
     """Keep one stdio MCP server alive behind a 0600 Unix domain socket until idle for *idle_s* seconds."""
-    if not hasattr(socket, "AF_UNIX"):
+    if not hasattr(socket, "AF_UNIX"):      # Windows CPython has no AF_UNIX: there, every call starts a fresh server
         return 1
     sock_path = _socket_path(name, spec)
     sock_path.unlink(missing_ok=True)

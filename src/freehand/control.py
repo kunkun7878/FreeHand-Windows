@@ -26,8 +26,8 @@ from freehand.snapshots import SnapshotError, Snapshots
 from freehand.suggestions import Suggestions
 
 try:
-    import fcntl
-except ImportError:  # Windows: no session lock to look at, and so no turn of another process to follow
+    from freehand import filelock as fcntl      # fcntl.flock; on Windows LockFileEx, standard library only
+except ImportError:  # no file lock to look at, and so no turn of another process to follow
     fcntl = None  # type: ignore[assignment]
 
 OUTPUT_MAX = 20000            # characters of a command's output sent to an interface; the whole is in the session

@@ -26,6 +26,11 @@ from typing import Any
 
 from freehand import safepath
 
+try:
+    from freehand import filelock as fcntl      # fcntl.flock; on Windows LockFileEx, standard library only
+except ImportError:                              # pragma: no cover  (no flock: the thread lock still holds)
+    fcntl = None  # type: ignore[assignment]
+
 TIMEOUT_S = 30
 # Left out of snapshots: a file larger than this (data, media, archives: rarely what a turn edits, and copying them
 # into every session cost seconds before the first model call and hundreds of megabytes per session), and what
@@ -90,6 +95,26 @@ def ignores_case(folder: Path) -> bool:
     return False
 
 
+_symlink_permitted: bool | None = None
+
+
+def symlinks_permitted() -> bool:
+    """Whether this host can create a symbolic link at all. Unix can; Windows needs Developer Mode (or the
+    "Create symbolic links" privilege), and a restore that would write one says so instead of writing a plain file
+    with the link's text in it."""
+    global _symlink_permitted
+    if os.name != "nt":
+        return True
+    if _symlink_permitted is None:
+        try:
+            with tempfile.TemporaryDirectory(prefix="freehand-link-") as tmp:
+                os.symlink(str(Path(tmp) / "target"), str(Path(tmp) / "link"))
+                _symlink_permitted = True
+        except (OSError, NotImplementedError, AttributeError):
+            _symlink_permitted = False
+    return _symlink_permitted
+
+
 class Snapshots:
     def __init__(self, session_dir: Path, workdir: Path) -> None:
         own = session_dir / "snapshots.git"          # a session from before the shared store keeps its own
@@ -105,7 +130,11 @@ class Snapshots:
         self._flocked = False
         self._ignore_case: bool | None = None
         home = Path.home().resolve()
-        if workdir.resolve() in (home, Path("/")):
+        roots = {home, Path("/")}
+        if os.name == "nt":
+            # A whole drive (C:\ or \\server\share\) is no place to checkpoint: `add -A` would walk all of it.
+            roots.add(Path(workdir.resolve().anchor))
+        if workdir.resolve() in roots:
             self.disabled = f"undo is off when working directly in {workdir}"
             self._permanent_disabled = True
 
@@ -130,12 +159,12 @@ class Snapshots:
             self.git_dir.mkdir(parents=True, exist_ok=True)
             with open(self.git_dir / "freehand.lock", "a+") as f:
                 flocked = False
-                try:
-                    import fcntl
-                    fcntl.flock(f, fcntl.LOCK_EX)
-                    flocked = True
-                except (ImportError, OSError):   # pragma: no cover  (no flock: the thread lock still holds)
-                    pass
+                if fcntl is not None:            # without a file lock the thread lock above is all there is
+                    try:
+                        fcntl.flock(f, fcntl.LOCK_EX)
+                        flocked = True
+                    except OSError:              # pragma: no cover  (no flock: the thread lock still holds)
+                        pass
                 self._held = 1
                 self._flocked = flocked
                 try:
@@ -209,7 +238,9 @@ class Snapshots:
         objects = (self.workdir / common).resolve() / "objects" if common else None
         if objects and objects.is_dir() and objects.resolve() != (self.git_dir / "objects").resolve():
             (self.git_dir / "objects" / "info").mkdir(parents=True, exist_ok=True)
-            (self.git_dir / "objects" / "info" / "alternates").write_text(str(objects) + "\n", encoding="utf-8")
+            # Bytes: on Windows text mode would write \r\n, and git then takes the trailing \r for part of the
+            # path, decides the object directory does not exist and stores a second copy of every object.
+            (self.git_dir / "objects" / "info" / "alternates").write_bytes((str(objects) + "\n").encode("utf-8"))
 
     def _has_commit(self, path: str) -> bool:
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -488,6 +519,21 @@ class Snapshots:
             self._save(entries[:at])
         return changes
 
+    def _refuse_symlinks(self, wanted: dict[str, list[str]]) -> None:
+        """Say so when a restore would have to create a symbolic link that Windows will not let this process make.
+        Nothing has changed yet: the alternative is git failing over one path, or a plain file holding the link's
+        text. Unix restores links as it always has."""
+        if os.name != "nt" or symlinks_permitted():
+            return
+        links = sorted(path for source, paths in wanted.items() if paths
+                       for path, (mode, _) in self._tree(source, paths).items() if mode == "120000")
+        if links:
+            shown = ", ".join(links[:10]) + (f" and {len(links) - 10} more" if len(links) > 10 else "")
+            raise SnapshotError(f"Cannot restore {shown}: it is a symbolic link, and Windows will not let this "
+                                "process create one. Enable Developer Mode in Windows settings "
+                                "(Settings > System > For developers), or run Freehand as administrator, then try "
+                                "again. No files were changed; checkpoints were kept.")
+
     def _apply(self, now: str, steps: list[tuple[str, str, Any, str]], force: bool = False) -> list[tuple[str, str]]:
         conflicts = [path for path, how, _, _ in steps if how == "conflict"]
         if conflicts and not force:
@@ -497,6 +543,10 @@ class Snapshots:
         self._check_restore(changes)
         by_source: dict[str, list[str]] = {}
         for path, _, result, source in steps:
+            if result is not None and not isinstance(result, bytes):
+                by_source.setdefault(source, []).append(path)
+        self._refuse_symlinks(by_source)
+        for path, _, result, source in steps:
             if result is None:
                 self._remove(path)
             elif isinstance(result, bytes):
@@ -504,7 +554,6 @@ class Snapshots:
                 safepath.write_bytes(self.workdir, self.workdir / path, result)
             else:
                 self._clear_dir(path)
-                by_source.setdefault(source, []).append(path)
         for source, paths in by_source.items():
             for i in range(0, len(paths), 200):
                 self._git("checkout", source, "--", *(f":(literal){p}" for p in paths[i:i + 200]))
@@ -581,13 +630,13 @@ class Snapshots:
         if changes is None:
             changes = self.changes_since(commit)
         self._check_restore(changes)
-        to_checkout: list[str] = []
+        to_checkout = [path for status, path in changes if status != "A"]
+        self._refuse_symlinks({commit: to_checkout})
         for status, path in changes:
             if status == "A":
                 self._remove(path)
             else:
                 self._clear_dir(path)
-                to_checkout.append(path)
         for i in range(0, len(to_checkout), 200):
             self._git("checkout", commit, "--", *(f":(literal){p}" for p in to_checkout[i:i + 200]))
         return changes

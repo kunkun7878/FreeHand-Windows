@@ -41,6 +41,14 @@ def read_json(path: Path) -> dict:
         return {}
 
 
+def is_absolute(raw: str) -> bool:
+    """A destination path from a root: `~...` and `/...` as before, and on Windows also `C:\\...`, `\\host\share...`
+    and `\\...` (the current drive, as cmd and Explorer give it)."""
+    if raw.startswith(("/", "~")):
+        return True
+    return os.name == "nt" and (Path(raw).is_absolute() or raw.startswith("\\"))
+
+
 def inside(root: Path, raw: str = ".", exists: bool = True) -> Path:
     require(isinstance(raw, str) and not any(ord(c) < 32 for c in raw), "Invalid path.")
     root = root.resolve()
@@ -360,7 +368,7 @@ def validate_advanced(values: dict) -> None:
 
 def locked(path: Path) -> bool:
     try:
-        import fcntl
+        from freehand import filelock as fcntl      # fcntl.flock; on Windows LockFileEx, standard library only
         with (path / ".state" / "session.lock").open("r") as stream:
             try:
                 fcntl.flock(stream, fcntl.LOCK_SH | fcntl.LOCK_NB)
@@ -706,7 +714,14 @@ class Workbench:
                 raise WorkbenchError("Unknown terminal operation.")
             return {"ok": True}
         if action == "open-folder":
-            run(cwd, ["/usr/bin/open", str(cwd)] if sys.platform == "darwin" else ["xdg-open", str(cwd)])
+            if os.name == "nt":
+                # explorer.exe exits 1 even when it opened the folder, so this does not go through run().
+                try:
+                    os.startfile(str(cwd))              # type: ignore[attr-defined]
+                except OSError:
+                    raise WorkbenchError("The system could not open this folder.", 409) from None
+            else:
+                run(cwd, ["/usr/bin/open", str(cwd)] if sys.platform == "darwin" else ["xdg-open", str(cwd)])
             return {"ok": True}
         if action == "editor":
             editor = data.get("editor") or "code"
@@ -722,7 +737,7 @@ class Workbench:
             self.idle_folder(cwd)
             source = inside(cwd, data.get("path") or ".")
             raw = data.get("destination")
-            require(isinstance(raw, str) and raw.startswith(("/", "~")), "Choose an absolute destination path.")
+            require(isinstance(raw, str) and is_absolute(raw), "Choose an absolute destination path.")
             target = Path(raw).expanduser().resolve()
             require(not target.exists(),
               "The destination already exists. Choose a new name; nothing was overwritten.", 409)

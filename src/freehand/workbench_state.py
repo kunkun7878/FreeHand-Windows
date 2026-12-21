@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import sqlite3
 from pathlib import Path
 from typing import Any, Iterator
@@ -19,7 +20,11 @@ def connect() -> Iterator[sqlite3.Connection]:
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = root / "workbench.sqlite3"
     db = sqlite3.connect(path, timeout=10)
-    path.chmod(0o600)
+    if os.name == "nt":          # Windows: chmod only carries the read-only bit, and failing here must not lose UI state
+        with contextlib.suppress(OSError):
+            path.chmod(0o600)
+    else:
+        path.chmod(0o600)
     db.execute("CREATE TABLE IF NOT EXISTS ui (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     db.execute("CREATE TABLE IF NOT EXISTS revisions (key TEXT, client TEXT, seq INTEGER, PRIMARY KEY (key, client))")
     try:
