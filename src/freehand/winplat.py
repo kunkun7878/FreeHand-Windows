@@ -292,27 +292,52 @@ def kill_tree(proc: subprocess.Popen, code: int = 1) -> None:
     _taskkill(proc.pid)
 
 
+def _utf8_reexec_argv() -> list[str] | None:
+    """argv that restarts this interpreter in UTF-8 mode, or None when the entry point cannot be replayed."""
+    exe = sys.executable
+    if not exe:
+        return None
+    if getattr(sys, "frozen", False):
+        return [exe, *sys.argv[1:]]
+    orig = list(getattr(sys, "orig_argv", []) or [])
+    if orig and os.path.normcase(orig[0]) == os.path.normcase(exe):
+        return [exe, "-X", "utf8", *orig[1:]]
+    return None  # console-script shim: env still reaches children; in-process calls pass encoding explicitly
+
+
+def _reconfigure_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError, ValueError):
+            pass
+
+
 def ensure_utf8_mode() -> None:
-    """Force UTF-8 on Windows: set PYTHONUTF8 for children and re-exec in UTF-8 mode when possible."""
+    """Force UTF-8 on Windows: re-run this command under ``-X utf8`` / PYTHONUTF8 and propagate its status.
+
+    ``os.execve`` is not usable here: the Windows emulation of exec crashes the process with an
+    access violation often enough that starts would randomly die (observed on CPython 3.11.2).
+    Running a child that inherits the same console and streams gives the same result reliably.
+    """
     if not IS_WIN:
         return
     os.environ.setdefault("PYTHONUTF8", "1")
     os.environ.setdefault("PYTHONIOENCODING", "utf-8")
-    if sys.flags.utf8_mode or os.environ.get("FREEHAND_UTF8_DONE") == "1" or "pytest" in sys.modules:
+    if sys.flags.utf8_mode or os.environ.get("FREEHAND_UTF8_DONE") == "1":
         return
-    exe = sys.executable
-    orig = list(getattr(sys, "orig_argv", []) or [])
-    if getattr(sys, "frozen", False):
-        argv = [exe, *sys.argv[1:]]
-    elif orig and os.path.normcase(orig[0]) == os.path.normcase(exe):
-        argv = [exe, "-X", "utf8", *orig[1:]]
-    else:
-        return  # console-script shim: env still reaches children; in-process calls pass encoding explicitly
+    if "pytest" in sys.modules:      # tests call main() in-process; leave the running interpreter alone
+        return
+    argv = _utf8_reexec_argv()
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "FREEHAND_UTF8_DONE": "1"}
+    if argv is None:
+        _reconfigure_stdio()
+        return
     try:
-        os.execve(exe, argv, env)
-    except OSError:
-        pass
+        rc = subprocess.run(argv, env=env).returncode
+    except KeyboardInterrupt:        # the console Ctrl-C reached both processes; stop replaying
+        rc = 130
+    raise SystemExit(rc)
 
 
 def child_env(env: dict[str, str] | None = None) -> dict[str, str]:
