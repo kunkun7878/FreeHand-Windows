@@ -65,6 +65,8 @@ _asked: list[str | None] = []
 
 def ask_background(timeout: float = 0.2) -> str | None:
     """Ask the terminal for its background colour (OSC 11): "dark", "light", or None when it does not answer."""
+    if os.name != "posix":                    # no termios to put a tty in cbreak mode: the palette comes from
+        return None                            # COLORFGBG or "dark" (style.detect)
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         return None
     try:
