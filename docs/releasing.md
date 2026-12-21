@@ -63,13 +63,15 @@ npm run test:updates
 
 ## Platform targets
 
-- CLI and web: macOS and Linux, including Linux under WSL2. Native Windows: **coming soon**.
-- Desktop: macOS Apple Silicon/Intel and Linux x64; the release matrix uses native macOS runners and Ubuntu 24.04.
+- CLI and web: macOS, Linux (including Linux under WSL2) and native Windows x64.
+- Desktop: macOS Apple Silicon/Intel, Linux x64 and native Windows x64; the release matrix uses native macOS runners,
+  Ubuntu 24.04 and `windows-latest`.
   Linux outputs are AppImage, deb and x86_64 RPM (for Fedora). The Ubuntu runner installs `rpm` and `xz-utils`
   for RPM packaging. All three formats are kept as workflow artifacts and, when `publish` is enabled, uploaded
   to the draft GitHub release. This does not create a dnf repository. Other Linux distributions are not tested
   by this matrix; Linux ARM64 desktop packages and WSL2 desktop GUI builds are not covered.
-  Native Windows desktop: **coming soon**.
+  Windows outputs are an unsigned x64 NSIS installer and a zip (see [windows.md](windows.md)); Windows ARM64 is
+  not covered.
 
 A configured workflow is not evidence that a signed installer has shipped. See
 [desktop/README.md](../desktop/README.md) for signing, notarization and update-feed requirements.

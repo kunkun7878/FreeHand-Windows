@@ -14,6 +14,7 @@ quick checks ──┴─► core + browser + runtime/install/dependencies ─�
 | --- | --- |
 | Quick checks | Python/JS/workflow syntax, CI contracts, documentation assets, wheel and sdist builds; runs once |
 | Core | Non-browser tests (backend + Node contracts): Linux/macOS × Python 3.10/3.14, 3 parallel shards per runner |
+| Windows | `core-windows` on `windows-latest`; POSIX-only tests skip (list: [tests/windows_skips.md](../tests/windows_skips.md)) |
 | Browser | Chrome-required journeys and UI interactions: Linux/macOS × three shards, on Python 3.10 |
 | Runtime / install / dependencies | Python 3.9 imports, installer smoke test, desktop dependency audit/contracts |
 | CI result | Always runs; verifies that every applicable job succeeded and writes a readable summary |
@@ -31,7 +32,8 @@ final check, including docs-only PRs.
 
 Superseded PR runs and ordinary `main` runs are cancelled. Release callers have separate concurrency groups and are
 not cancelled by ordinary CI runs. Desktop packaging relies on the shared source checks instead of running the full
-suite again on all three packaging runners; native dependency and built-binary smoke checks remain in place.
+suite again on all four packaging runners — macOS arm64, macOS x64, Ubuntu 24.04, and `windows-latest`, which
+builds the NSIS installer and the zip; native dependency and built-binary smoke checks remain in place.
 
 ## Required-check migration
 
@@ -52,6 +54,10 @@ uv run pytest -q --suite=core --durations=20       # no Chrome needed
 uv run pytest -q --suite=browser --require-browser --shard=2/3 --durations=20
 uv run pytest -q tests/test_ci.py tests/test_release_workflows.py
 ```
+
+The same commands run in PowerShell on Windows. There `uv run pytest -q` skips the tests that need POSIX-only
+facilities; [windows_skips.md](../tests/windows_skips.md) is the current list, with the reason for each, and
+`core-windows` runs the same suite in CI.
 
 All test functions and fixtures constructing a `CDPPage` request the shared `chrome_binary` fixture. Tests depending
 on it are classified as browser tests automatically, including imported, renamed and nested page fixtures. A regression

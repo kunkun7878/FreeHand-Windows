@@ -27,13 +27,14 @@ These actions use the shared local server API, so they also work in `freehand we
 
 ## Supported platforms
 
-Desktop builds target **macOS (Apple Silicon and Intel)** and **Linux x64**. The release workflow builds on native
-macOS runners and Ubuntu 24.04; Linux packaging produces AppImage, deb and x86_64 RPM files.
-RPM packages are intended for Fedora users; the build matrix does not test every Linux distribution.
-Linux ARM64 desktop builds are not covered by the release matrix. **Native Windows: coming soon.**
-The CLI and web interface support macOS and Linux, including Linux under WSL2; WSL2 desktop GUI builds are not a
-release target. The published 0.1.1 macOS previews are ad-hoc signed, not Developer ID signed/notarized;
-install them manually. See the update and release requirements below.
+Desktop builds target **macOS (Apple Silicon and Intel)**, **Linux x64** and **Windows x64**. The release workflow
+builds on native macOS runners, Ubuntu 24.04 and `windows-latest`; Linux packaging produces AppImage, deb and
+x86_64 RPM files, Windows packaging an NSIS installer and a zip. RPM packages are intended for Fedora users; the
+build matrix does not test every Linux distribution. Linux ARM64 and Windows ARM64 desktop builds are not
+covered by the release matrix. The CLI and web interface support macOS, Linux and Windows, including Linux under
+WSL2; WSL2 desktop GUI builds are not a release target. The published 0.1.1 macOS previews are ad-hoc signed,
+not Developer ID signed/notarized, and the Windows installers are not code signed either; install them
+manually. See the update and release requirements below.
 
 ## Install the RPM on Fedora
 
@@ -89,7 +90,7 @@ install `rpm xz-utils` with apt on Ubuntu, or `rpm-build xz` with dnf on Fedora.
 build tools on its Ubuntu x64 runner.
 
 ```bash
-npm run dist       # dmg and zip on macOS, AppImage, deb and rpm on Linux, in desktop/dist/
+npm run dist       # dmg and zip on macOS, AppImage, deb and rpm on Linux, NSIS and zip on Windows, in desktop/dist/
 ```
 
 `build/icon.png` is the logo's square icon, edge to edge, for Linux and Windows. `build/icon-mac.png` is the same
@@ -100,6 +101,37 @@ regenerate them from the repository root with `uv run --no-project desktop/scrip
 For signed distribution, supply your Developer ID and notarization credentials and run the explicit release
 workflow described below. Locally built installers default to the preview channel and manual macOS updates;
 merely building an installer does not establish a working public update feed.
+
+## Windows
+
+Windows 10 version 1809 or later, on x64. Development needs Node 22.12 or later and a `freehand` on PATH; a
+packaged app carries its own CLI as `resources/freehand/freehand.exe`, so end users need neither.
+
+```powershell
+cd desktop
+npm ci                 # install from package-lock.json
+npm run start          # the app from this checkout, without building
+npm run bundle:cli     # PyInstaller bundle of the CLI; runs scripts/bundle-cli.ps1 on Windows
+npm run dist           # NSIS installer and zip, in desktop/dist/
+```
+
+`bundle:cli` runs `scripts/bundle-cli.sh` on macOS and Linux and `scripts/bundle-cli.ps1` on Windows; both write
+the same PyInstaller onedir tree to `desktop/runtime/freehand/freehand.exe`. The PowerShell script runs
+`uv run --with pyinstaller` when uv is present and `python -m PyInstaller` when it is not, so a plain Python
+3.10+ with PyInstaller installed is enough. `FREEHAND_BIN` overrides the CLI in development, as on the other
+platforms.
+
+`npm run dist` leaves `desktop/dist/Freehand-<version>-x64.exe` (NSIS) and
+`desktop/dist/Freehand-<version>-x64.zip`. To install, run the `.exe` — it installs per user, without
+administrator rights, and asks for the directory — or extract the zip and run `Freehand.exe` from it. Neither
+needs Python, uv or Node; both keep sessions, settings and credentials in `%USERPROFILE%\.freehand`.
+
+**Windows builds are not code signed.** SmartScreen reports an unknown publisher on first run: choose **More
+info**, then **Run anyway**. A locally built installer behaves the same way.
+
+An installed NSIS build checks for updates through `electron-updater` against the same GitHub Releases feed as
+macOS and Linux; only the NSIS installer updates in place, and a copy run from the zip is replaced by hand. See
+[docs/windows.md](../docs/windows.md) for the CLI's shell, the `bash` tool on Windows and the known limitations.
 
 ## What the app adds to the page
 
@@ -152,10 +184,11 @@ Neither channel installs an older or equal version. A channel is selected at bui
 suffix. There is no periodic background polling or download without confirmation. Downloading alone does not
 opt into installation on ordinary app quit.
 
-Publishing is an explicit workflow input and creates **one draft** after the shared CI checks and all three native
+Publishing is an explicit workflow input and creates **one draft** after the shared CI checks and all four native
 builds succeed. The publishing job checks file hashes/sizes, combines both macOS architectures into `latest-mac.yml`,
-keeps AppImage, deb and RPM entries in `latest-linux.yml`, and uploads installers, ZIPs, blockmaps, metadata and desktop
-checksums together. It refuses to overwrite an existing release or a tag on another commit. Review the draft, keep its
+keeps AppImage, deb and RPM entries in `latest-linux.yml`, adds the Windows NSIS installer, its zip and their
+update metadata, and uploads installers, ZIPs, blockmaps and desktop checksums together. It refuses to overwrite an
+existing release or a tag on another commit. Review the draft, keep its
 prerelease flag consistent with `channel`, and test it before publishing. See [releasing](../docs/releasing.md).
 The official repository is fixed in `updates.js` and `scripts/release-updates.js`; forks must change these as well as
 `package.json` before distributing their own installers.
@@ -171,6 +204,8 @@ startup; development windows do not check.
 - Ad-hoc signed Mac previews offer the matching official DMG download instead of promising an in-place update.
   Missing/unsupported packages link to the release page, never a package for another architecture.
 - Installed Linux x64 AppImage/deb builds use their matching native updater. Unpacked builds use manual downloads.
+- Installed Windows x64 NSIS builds use electron-updater's NSIS updater. A copy run from the zip is a manual
+  download.
 - RPM builds offer the matching RPM download for manual installation with dnf; they do not switch package formats.
 - Downloading and restarting each require a separate confirmation. **Later** keeps the downloaded update ready for
   another check during the current app session, without another download. Across app restarts, electron-updater's

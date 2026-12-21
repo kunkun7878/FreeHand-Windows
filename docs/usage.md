@@ -34,6 +34,15 @@ ChatGPT, paste an OpenAI or an Anthropic API key, or how to set up a gateway or 
 until one is there; a pasted key is typed unseen and kept in `~/.freehand/auth.json` only. `/login` brings the same
 list back at any time.
 
+## Platforms
+
+macOS, Linux and Windows. On Windows the `bash` tool runs [Git for Windows](https://gitforwindows.org) when it is
+installed, and PowerShell 7 or Windows PowerShell 5.1 when it is not. There the commands are PowerShell's
+rather than bash's (`$env:NAME`, `$LASTEXITCODE`, PowerShell quoting), and `FREEHAND_SHELL` forces which shell
+is used. The integrated terminal needs ConPTY, which Windows 10 1809 brought in. Wherever this guide names
+`~/.freehand`, Windows uses `%USERPROFILE%\.freehand`. Install, shells and the known limitations are in
+[windows.md](windows.md).
+
 ## Providers
 
 | Provider | Flag | Credentials |
@@ -74,7 +83,7 @@ input and a footer with the model, context use and cost.
 | Ctrl-L | draw the screen again |
 | Alt+Enter, Ctrl-J | new line (Shift+Enter too, in terminals that tell it apart) |
 | Ctrl-G, Ctrl-X Ctrl-E | write the message in `$VISUAL` or `$EDITOR`; what is saved comes back to send |
-| Ctrl-Z | suspend to the shell; `fg` brings it back |
+| Ctrl-Z | suspend to the shell; `fg` brings it back (not on Windows, which has no `SIGTSTP`) |
 | Esc, Ctrl-C | stop the turn (the model call and the running command); the model keeps what it had written |
 | Esc Esc | clear the input (↑ brings it back), or rewind to before one of your messages |
 | Ctrl-V | paste an image (or drag an image file in) |
@@ -115,8 +124,8 @@ fixed. If the terminal does not answer a fresh query, the current palette stays 
 
 A word after `/` that is no command is not sent to the model: Freehand says so and offers the closest one.
 
-A turn longer than 30 seconds rings the terminal bell when it ends; set `"notify": "system"` (macOS notification) or
-`"off"` in `~/.freehand/config.json`.
+A turn longer than 30 seconds rings the terminal bell when it ends; set `"notify": "system"` (a macOS
+notification; on Windows the bell) or `"off"` in `~/.freehand/config.json`.
 
 ## What the model is given
 
@@ -350,6 +359,9 @@ is off when the working directory is your home directory.
 | `~/.freehand/sessions/` | one directory per session: transcript, journal, call trace, its list of snapshots |
 | `~/.freehand/snapshots/` | one repository per folder worked in, holding the snapshots of all its sessions |
 | `~/.freehand/models.json` | cached model list and context windows |
+
+On Windows these paths are under `%USERPROFILE%\.freehand`; `FREEHAND_HOME` moves them on either platform. The
+rest of the Windows behaviour is in [windows.md](windows.md).
 
 ## Long commands and the prompt cache
 

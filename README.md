@@ -53,14 +53,19 @@ them well: with weaker models, traditional harnesses still do better ([Results](
 
 ## Install
 
-Supported platforms: **macOS and Linux**. The CLI and web interface also run in Linux under WSL2.
-**Native Windows: coming soon.** Desktop builds target macOS (Apple Silicon and Intel) and Linux (x64);
-see [desktop/README.md](desktop/README.md) for build details.
+Supported platforms: **macOS, Linux and Windows (x64)**. Desktop builds target macOS (Apple Silicon and Intel),
+Linux (x64) and Windows (x64); see [desktop/README.md](desktop/README.md) for build details.
 
 On macOS or Linux:
 
 ```bash
 curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/microsoft/FreeHand/main/install.ps1 | iex
 ```
 
 Or install from [PyPI](https://pypi.org/project/freehand-ai/) (Python 3.10+):
@@ -70,9 +75,21 @@ pip install freehand-ai
 # or: uv tool install freehand-ai
 ```
 
-The script installs [uv](https://docs.astral.sh/uv/) if it is missing, then Freehand with its own Python 3.12. If you
+The script installs [uv](https://docs.astral.sh/uv/) if it is missing, then Freehand with its own Python 3.12;
+`install.ps1` does the same on Windows, and falls back to `pip` when uv cannot be installed. If you
 already have uv, the same thing is `uv tool install --python 3.12 git+https://github.com/microsoft/FreeHand`.
 `freehand update` upgrades the uv tool installation. To work on Freehand itself, see [Development](#development).
+
+### Windows
+
+Windows 10 version 1809 or later, on x64. `install.ps1` does on Windows what `install.sh` does on macOS and
+Linux, and takes `-FromSource <path>` to install from a local checkout. The model's `bash` tool runs
+[Git for Windows](https://gitforwindows.org) when it is installed; without it the commands are PowerShell 7 or
+Windows PowerShell 5.1, in PowerShell's syntax, and `FREEHAND_SHELL` forces the choice. The integrated terminal
+needs ConPTY, which Windows 10 1809 brought in. Settings, sessions and credentials live in
+`%USERPROFILE%\.freehand`, the same directory as `~/.freehand` elsewhere. Desktop installers are an unsigned
+NSIS `.exe` and a zip for now, so SmartScreen warns before the first run: choose **More info**, then
+**Run anyway**. Install, shells, terminal and the known limitations are in [docs/windows.md](docs/windows.md).
 
 ## Quick start
 
@@ -101,14 +118,18 @@ Every command, key, slash command and setting is in [docs/usage.md](docs/usage.m
 The desktop app is optional. It puts files, changes, Git and a terminal next to the conversation, and shares its
 sessions and settings with the terminal, so a session started in one continues in the other.
 
-Unsigned preview installers (macOS Apple Silicon `.dmg`/`.zip` and Linux `.AppImage`, `.deb` and `.rpm`) are
-available on [GitHub Releases](https://github.com/microsoft/FreeHand/releases). Because signed and notarized macOS
-builds are not published yet, drag **Freehand.app** into **Applications** and clear the quarantine attribute once
-before opening:
+Unsigned preview installers (macOS Apple Silicon `.dmg`/`.zip`, Linux `.AppImage`, `.deb` and `.rpm`, and the
+Windows x64 NSIS `.exe` and `.zip`) are available on
+[GitHub Releases](https://github.com/microsoft/FreeHand/releases). Because signed and notarized macOS builds are
+not published yet, drag **Freehand.app** into **Applications** and clear the quarantine attribute once before
+opening:
 
 ```bash
 xattr -cr /Applications/Freehand.app
 ```
+
+The Windows installers are unsigned too: at SmartScreen's warning choose **More info**, then **Run anyway**
+([docs/windows.md](docs/windows.md)).
 
 Or build it from source (Node 22.12 or later, and `freehand` from [Install](#install)):
 

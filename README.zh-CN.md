@@ -53,14 +53,19 @@ Freehand 得分最高、成本最低，平均耗时也最短。
 
 ## 安装
 
-支持平台：**macOS 和 Linux**。命令行和 Web 界面也可在 WSL2 的 Linux 环境中运行。
-**原生 Windows：coming soon（即将支持）。** 桌面构建面向 macOS（Apple Silicon 和 Intel）及 Linux（x64），
-构建说明见 [desktop/README.md](desktop/README.md)。
+支持平台：**macOS、Linux 和 Windows（x64）**。桌面构建面向 macOS（Apple Silicon 和 Intel）、Linux（x64）
+及 Windows（x64），构建说明见 [desktop/README.md](desktop/README.md)。
 
 在 macOS 或 Linux 上安装：
 
 ```bash
 curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh | sh
+```
+
+在 Windows 上，使用 PowerShell：
+
+```powershell
+irm https://raw.githubusercontent.com/microsoft/FreeHand/main/install.ps1 | iex
 ```
 
 也可以直接从 [PyPI](https://pypi.org/project/freehand-ai/) 安装（需 Python 3.10+）：
@@ -70,9 +75,20 @@ pip install freehand-ai
 # 或：uv tool install freehand-ai
 ```
 
-脚本会在缺少 [uv](https://docs.astral.sh/uv/) 时先安装它，再安装 Freehand 及其自带的 Python 3.12。已经装了 uv 的话，等价命令是
+脚本会在缺少 [uv](https://docs.astral.sh/uv/) 时先安装它，再安装 Freehand 及其自带的 Python 3.12；`install.ps1` 在 Windows
+上做同样的事，uv 装不上时回退到 `pip`。已经装了 uv 的话，等价命令是
 `uv tool install --python 3.12 git+https://github.com/microsoft/FreeHand`。通过 uv tool 安装的版本可用 `freehand update` 升级。
 如果要参与开发，见[开发](#开发)。
+
+### Windows
+
+需要 Windows 10 1809 或更高版本，x64。`install.ps1` 在 Windows 上做 `install.sh` 在 macOS 和 Linux 上做的事，
+并支持 `-FromSource <path>` 从本地源码安装。模型使用的 `bash` 工具优先运行
+[Git for Windows](https://gitforwindows.org) 的 bash；没装时改用 PowerShell 7 或 Windows PowerShell 5.1，此时
+命令按 PowerShell 语法解析而不是 bash 语法，可用 `FREEHAND_SHELL` 强制指定 shell。集成终端依赖 ConPTY，
+需要 Windows 10 1809 及以上。配置、会话和凭据存放在 `%USERPROFILE%\.freehand`，与其它平台的 `~/.freehand`
+是同一个目录。桌面安装包目前是未签名的 NSIS `.exe` 和 zip，首次运行会有 SmartScreen 警告，
+选择「更多信息」→「仍要运行」即可。安装、shell、终端细节与已知限制见 [docs/windows.md](docs/windows.md)（英文）。
 
 ## 快速开始
 
@@ -100,12 +116,16 @@ freehand web              # 在浏览器中打开同样的会话
 桌面应用是可选的：文件、改动、Git 和终端都在对话旁边，并且与终端版共用同一套会话和设置，在一边开始的会话可以在另一边继续。
 
 [GitHub Releases](https://github.com/microsoft/FreeHand/releases) 已提供未签名预览版安装包（macOS Apple Silicon
-`.dmg`/`.zip` 及 Linux `.AppImage`、`.deb` 与 `.rpm`）。由于正式的 Apple 签名公证安装包暂未发布，macOS 用户下载后请先将
-**Freehand.app** 拖入 **Applications**，首次打开前在终端执行一次以下命令解除隔离属性：
+`.dmg`/`.zip`、Linux `.AppImage`、`.deb` 与 `.rpm`，以及 Windows x64 的 NSIS `.exe` 与 `.zip`）。由于正式的 Apple
+签名公证安装包暂未发布，macOS 用户下载后请先将 **Freehand.app** 拖入 **Applications**，首次打开前在终端执行一次
+以下命令解除隔离属性：
 
 ```bash
 xattr -cr /Applications/Freehand.app
 ```
+
+Windows 安装包同样未签名，首次运行时的 SmartScreen 警告选择「更多信息」→「仍要运行」
+（见 [docs/windows.md](docs/windows.md)）。
 
 也可以从源码构建（需要 Node 22.12 及以上，以及按[安装](#安装)装好的 `freehand`）：
 
