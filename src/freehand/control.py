@@ -1013,7 +1013,9 @@ class Controller:
         finally:
             with self.lock:
                 self.shell_proc = self.shell_cancel = None
-        if box and box[0].returncode is not None and box[0].returncode < 0:
+        # POSIX reports a killed command as a negative signal number; Windows reports a positive exit code,
+        # so an interrupt that set the cancel event counts as stopped there too.
+        if box and box[0].returncode is not None and (box[0].returncode < 0 or (cancel.is_set() and box[0].returncode)):
             output += "\n[stopped]"
         if share:
             shared = f"I ran this command myself:\n$ {command}\n{output.rstrip()}\n[exit {rc}]"

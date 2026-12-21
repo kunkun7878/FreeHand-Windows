@@ -505,6 +505,16 @@ def _abort_socket(sock: Any) -> None:
     """Wake a thread blocked in connect/handshake/recv without waiting for a socket timeout."""
     if sock is None:
         return
+    if os.name == "nt":
+        # Windows shutdown() does not wake a thread blocked in recv(), so the socket is closed for real: close()
+        # alone leaves the OS handle open while a makefile() reader (urllib's response reader) still holds it.
+        try:
+            if getattr(sock, "_io_refs", 0):
+                sock._io_refs = 0
+            sock.close()
+        except OSError:
+            pass
+        return
     try:
         sock.shutdown(socket.SHUT_RDWR)
     except OSError:
