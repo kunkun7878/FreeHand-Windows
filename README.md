@@ -10,12 +10,20 @@
   <a href="https://arxiv.org/abs/2612.02442"><img alt="arXiv" src="https://img.shields.io/badge/arXiv-2612.02442-FF4A4A?style=for-the-badge&logo=arxiv&logoColor=white&labelColor=0B0B0C"></a>
   <a href="https://pypi.org/project/freehand-ai/"><img alt="PyPI" src="https://img.shields.io/pypi/v/freehand-ai?style=for-the-badge&logo=pypi&logoColor=white&labelColor=0B0B0C&color=0E9FD8"></a>
   <a href="pyproject.toml"><img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10+-D43DD0?style=for-the-badge&logo=python&logoColor=white&labelColor=0B0B0C"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3A78FF?style=for-the-badge&labelColor=0B0B0C"></a>
+  <a href="LICENSE"><img alt="License: MIT (No Claude)" src="https://img.shields.io/badge/license-MIT%20(No%20Claude)-3A78FF?style=for-the-badge&labelColor=0B0B0C"></a>
 </p>
 
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a></p>
 
 # Freehand
+
+> **Unofficial Windows fork — a derivative work.** This repository is a Windows-native port of
+> [@microsoft/FreeHand](https://github.com/microsoft/FreeHand), made by [@kunkun7878](https://github.com/kunkun7878)
+> from upstream commit `6c7f58f3` (v0.1.6). It is not affiliated with, sponsored by or endorsed by Microsoft.
+> The original FreeHand is Copyright (c) Microsoft Corporation under the MIT licence; the changes here are
+> MIT-licensed as well, plus a **No Claude** condition — see [LICENSE](LICENSE). Upstream project:
+> <https://github.com/microsoft/FreeHand>.
+
 
 <!-- agentopt-series-line:start -->
 > 🧭 **Freehand is part of the AgentOpt series**, which covers each part of an agent system: [SkillLens](https://microsoft.github.io/SkillLens/) · [SkillOpt](https://microsoft.github.io/SkillOpt/) · [Resource2Skill](https://microsoft.github.io/Resource2Skill/) · [EnvOpt](https://microsoft.github.io/EnvOpt/) · [EvalOpt](https://microsoft.github.io/EvalOpt/) · **Freehand**. See the [AgentOpt series page](https://microsoft.github.io/SkillOpt/agentopt/).
@@ -310,4 +318,5 @@ Gemini and Gemini CLI are trademarks of their owners and are named here only to 
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT with a **No Claude** condition, and the original FreeHand copyright notice kept, as this is a
+derivative work of [microsoft/FreeHand](https://github.com/microsoft/FreeHand). See [LICENSE](LICENSE).

@@ -18,6 +18,14 @@
 
 # Freehand
 
+> **Unofficial Windows fork — a derivative work.** This repository is a Windows-native port of
+> [@microsoft/FreeHand](https://github.com/microsoft/FreeHand), made by [@kunkun7878](https://github.com/kunkun7878)
+> from upstream commit `6c7f58f3` (v0.1.6). It is not affiliated with, sponsored by or endorsed by Microsoft.
+> The original FreeHand is Copyright (c) Microsoft Corporation under the MIT licence; the changes here are
+> MIT-licensed as well, plus a **No Claude** condition — see [LICENSE](LICENSE). Upstream project:
+> <https://github.com/microsoft/FreeHand>.
+
+
 <!-- agentopt-series-line:start -->
 > 🧭 **Freehand fait partie de la série AgentOpt**, qui couvre chaque partie d’un système d’agents : [SkillLens](https://microsoft.github.io/SkillLens/) · [SkillOpt](https://microsoft.github.io/SkillOpt/) · [Resource2Skill](https://microsoft.github.io/Resource2Skill/) · [EnvOpt](https://microsoft.github.io/EnvOpt/) · [EvalOpt](https://microsoft.github.io/EvalOpt/) · **Freehand**. Voir la [page de la série AgentOpt](https://microsoft.github.io/SkillOpt/agentopt/).
 <!-- agentopt-series-line:end -->

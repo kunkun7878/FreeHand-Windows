@@ -10,13 +10,20 @@
   <a href="https://arxiv.org/abs/2612.02442"><img alt="arXiv" src="https://img.shields.io/badge/arXiv-2612.02442-FF4A4A?style=for-the-badge&logo=arxiv&logoColor=white&labelColor=0B0B0C"></a>
   <a href="https://pypi.org/project/freehand-ai/"><img alt="PyPI" src="https://img.shields.io/pypi/v/freehand-ai?style=for-the-badge&logo=pypi&logoColor=white&labelColor=0B0B0C&color=0E9FD8"></a>
   <a href="pyproject.toml"><img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10+-D43DD0?style=for-the-badge&logo=python&logoColor=white&labelColor=0B0B0C"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3A78FF?style=for-the-badge&labelColor=0B0B0C"></a>
+  <a href="LICENSE"><img alt="License: MIT (No Claude)" src="https://img.shields.io/badge/license-MIT%20(No%20Claude)-3A78FF?style=for-the-badge&labelColor=0B0B0C"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a></p>
 <p align="center"><sub>本文为译文；如与英文版 README 不一致，以英文版为准。</sub></p>
 
 # Freehand
+
+> **非官方 Windows 分支（基于原版项目的二次开发）。** 本仓库是
+> [@microsoft/FreeHand](https://github.com/microsoft/FreeHand) 的 Windows 原生移植，由
+> [@kunkun7878](https://github.com/kunkun7878) 基于原版提交 `6c7f58f3`（v0.1.6）二次开发，与微软无关联，未获其赞助或背书。
+> 原版 FreeHand 版权归 Microsoft Corporation 所有、MIT 许可；本仓库的改动同属 MIT 条款，并附加 **No Claude** 条件——见
+> [LICENSE](LICENSE)。原版项目：<https://github.com/microsoft/FreeHand>。
+
 
 <!-- agentopt-series-line:start -->
 > 🧭 **Freehand 属于 AgentOpt 系列**，覆盖智能体系统的各个部分：[SkillLens](https://microsoft.github.io/SkillLens/) · [SkillOpt](https://microsoft.github.io/SkillOpt/) · [Resource2Skill](https://microsoft.github.io/Resource2Skill/) · [EnvOpt](https://microsoft.github.io/EnvOpt/) · [EvalOpt](https://microsoft.github.io/EvalOpt/) · **Freehand**。详见 [AgentOpt 系列主页](https://microsoft.github.io/SkillOpt/agentopt/)。
@@ -286,4 +293,5 @@ ChatGPT、Codex、Claude、Claude Code、Gemini 和 Gemini CLI 仅用于说明�
 
 ## 许可证
 
-MIT，见 [LICENSE](LICENSE)。
+MIT，并附加 **No Claude** 条件，同时保留原版 FreeHand 的版权声明（本仓库是
+[microsoft/FreeHand](https://github.com/microsoft/FreeHand) 的二次开发）。见 [LICENSE](LICENSE)。

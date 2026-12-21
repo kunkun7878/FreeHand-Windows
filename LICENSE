@@ -1,6 +1,7 @@
-MIT License
+MIT License (No Claude)
 
-Copyright (c) Microsoft Corporation.
+Copyright (c) 2026 kunkun7878 — Windows port and derivative modifications.
+Copyright (c) Microsoft Corporation — original FreeHand, https://github.com/microsoft/FreeHand.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -11,6 +12,14 @@ furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+
+No Claude. Without limiting the foregoing, the Software, or any portion of it,
+may not be used by, for, or in connection with Claude, Claude Code, Claude
+Agent SDK or any other Anthropic product or service that carries the Claude
+name, and may not be used to train, fine-tune, evaluate or improve such models
+or products. This condition is added by the author of the derivative work and
+does not change the licence of the unmodified original at
+https://github.com/microsoft/FreeHand.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
