@@ -1,6 +1,7 @@
 """Git's path quoting must not become part of a file-completion suggestion."""
 from __future__ import annotations
 
+import os
 import subprocess
 
 import pytest
@@ -9,7 +10,15 @@ from freehand.inputs import FileIndex
 from freehand.server import Hub
 
 
-@pytest.mark.parametrize("name", ['quoted"name.py', "back\\slash.py", "tab\tname.py", "line\nname.py", "中文.py"])
+
+
+def posix_only_name(name: str):
+    """Names Windows does not allow: a quote, a backslash or a control character is not a file name there."""
+    marks = pytest.mark.skipif(os.name == "nt" and any(ch in name for ch in ('"', chr(92), chr(9), chr(10))),
+                               reason="Windows file names cannot hold quotes, backslashes or control characters")
+    return pytest.param(name, marks=marks)
+
+@pytest.mark.parametrize("name", [posix_only_name(n) for n in ['quoted"name.py', "back\\slash.py", "tab\tname.py", "line\nname.py", "中文.py"]])
 @pytest.mark.parametrize("tracked", [False, True])
 def test_git_file_completion_preserves_the_actual_filename(tmp_path, name, tracked):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
@@ -21,7 +30,7 @@ def test_git_file_completion_preserves_the_actual_filename(tmp_path, name, track
     assert index.matches(".py") == [name]
 
 
-@pytest.mark.parametrize("name", ['quoted"name.py', "back\\slash.py", "tab\tname.py", "中文.py", "résumé.py"])
+@pytest.mark.parametrize("name", [posix_only_name(n) for n in ['quoted"name.py', "back\\slash.py", "tab\tname.py", "中文.py", "résumé.py"]])
 @pytest.mark.parametrize("tracked", [False, True])
 def test_the_browser_lists_and_finds_files_by_their_actual_names(tmp_path, name, tracked):
     # The page's @ menu (/api/files) reads git too; split on lines, Git's quoted form reached the message box.

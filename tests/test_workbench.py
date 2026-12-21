@@ -201,6 +201,9 @@ def test_terminal_interaction_interrupt_and_owner_isolation(client):
     post(client, "terminal", sid, action="input", id=tid, text="sleep 30\n")
     time.sleep(0.2)
     assert post(client, "terminal", sid, action="input", id=tid, text="\x03")[0] == 200
+    # wait for the prompt before typing again: a ConPTY console flushes its input buffer when it handles the
+    # Ctrl-C, so a line sent in the same breath as the interrupt is dropped
+    wait_until(lambda: output().rstrip().endswith("$"), what="the prompt after the interrupt")
     post(client, "terminal", sid, action="input", id=tid, text="printf 'after-%s\\n' interrupt\n")
     wait_until(lambda: "after-interrupt" in output(), what="terminal interrupt")
     assert post(client, "terminal", sid, action="close", id=tid)[0] == 200

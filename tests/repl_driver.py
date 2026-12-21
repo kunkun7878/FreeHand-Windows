@@ -3,9 +3,12 @@ for the model to go idle between steps."""
 from __future__ import annotations
 
 import io
+import os
+import sys
 import threading
 import time
 
+import pytest
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 from rich.console import Console
@@ -22,8 +25,25 @@ def wait_until(cond, timeout=20.0, what="condition"):
     raise AssertionError(f"timed out waiting for {what}")
 
 
+def console_available() -> bool:
+    """Whether prompt_toolkit can draw: on Windows it writes through the console screen buffer, and a process
+    without a console (pytest under CI, a pipe, pythonw) gets NoConsoleScreenBufferError and no prompt at all."""
+    if os.name != "nt":          # os.name, not sys.platform: tests monkeypatch sys.platform to taste
+        return True
+    try:
+        import ctypes
+        import msvcrt
+        mode = ctypes.c_ulong()
+        handle = msvcrt.get_osfhandle(sys.__stdout__.fileno())
+        return bool(ctypes.windll.kernel32.GetConsoleMode(ctypes.c_void_p(handle), ctypes.byref(mode)))
+    except Exception:
+        return False
+
+
 class Driver:
     def __init__(self, session_dir, cwd, width=120):
+        if not console_available():
+            pytest.skip("prompt_toolkit needs a Windows console screen buffer and this process has none")
         self._pipe = create_pipe_input()
         self.inp = self._pipe.__enter__()
         self.buf = io.StringIO()

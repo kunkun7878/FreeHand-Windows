@@ -742,7 +742,12 @@ def test_shift_enter_in_a_list_starts_the_next_item(tmp_path):
              ("plain text", None), ("1. ab", 4), ("1. ab", 1)]
     script = fn + "\nconst cases = " + json.dumps(cases) + ";\nconsole.log(JSON.stringify(cases.map(([t, at]) => " \
         "continueList(t, at === null ? t.length : at))));"
-    out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+    # a script file, not `node -e <code>`: on Windows the node shim reads < and > in an unquoted
+    # argument as redirection (the arrow functions here carry one)
+    script_file = tmp_path / "continue_list.js"
+    script_file.write_text(script, encoding="utf-8")
+    out = json.loads(subprocess.run(["node", str(script_file)], capture_output=True, text=True,
+                            encoding="utf-8", check=True).stdout)
     assert out == [{"start": 11, "end": 11, "text": "\n2. "},
                    {"start": 14, "end": 14, "text": "\n  10) "},
                    {"start": 5, "end": 8, "text": ""},                # an empty item ends the list
@@ -922,7 +927,11 @@ def test_markdown_shows_a_local_image_and_leaves_one_on_the_web_a_link(tmp_path)
         pytest.skip("node is not installed")
     md = (P(server.__file__).parent / "web" / "md.js").read_text(encoding="utf-8")
     script = md + "\nconsole.log(markdown('Here: ![the chart](out/chart.png) and ![x](https://example.com/a.png)'));"
-    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+    # a script file: md.js is full of < and >, which the Windows node shim would take for redirection
+    script_file = tmp_path / "markdown_check.js"
+    script_file.write_text(script, encoding="utf-8")
+    out = subprocess.run(["node", str(script_file)], capture_output=True, text=True, encoding="utf-8",
+                       check=True).stdout
     assert '<img class="md-img" alt="the chart" data-path="out/chart.png">' in out
     # the picture on the web is not fetched; the link carries only its site's icon
     web = out.split(" and ")[1]

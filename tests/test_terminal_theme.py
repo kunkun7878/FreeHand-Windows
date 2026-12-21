@@ -4,11 +4,13 @@ from __future__ import annotations
 import io
 import os
 import re
-import termios
 import threading
 from types import SimpleNamespace
 
 import pytest
+
+# termios raw-mode handling of the POSIX terminal.
+termios = pytest.importorskip("termios", reason="terminal theme reporting is read through the POSIX tty in raw mode")
 from prompt_toolkit.document import Document
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.input.vt100_parser import Vt100Parser

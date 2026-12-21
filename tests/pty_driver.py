@@ -2,16 +2,21 @@
 hands the UI a console and so never reaches that mode; what a terminal is left in afterwards only shows here."""
 from __future__ import annotations
 
-import fcntl
 import os
 import re
 import struct
 import subprocess
 import sys
-import termios
 import threading
 import time
 from pathlib import Path
+
+import pytest
+
+# POSIX pseudo-terminals only (openpty/fcntl/termios). Skipped at import so the modules that drive freehand through
+# this helper report a skip instead of a collection error on Windows.
+fcntl = pytest.importorskip("fcntl", reason="tests/pty_driver.py drives a real POSIX pseudo-terminal")
+termios = pytest.importorskip("termios", reason="tests/pty_driver.py drives a real POSIX pseudo-terminal")
 
 
 class Pty:

@@ -1,9 +1,10 @@
 """An unsuccessful PTY setup must not consume a pair of file descriptors."""
 from __future__ import annotations
 
-import fcntl
-
 import pytest
+
+# The test monkeypatches fcntl.ioctl of the POSIX terminal backend.
+fcntl = pytest.importorskip("fcntl", reason="the POSIX terminal backend is an openpty + fcntl.ioctl pty")
 
 from freehand import terminals
 

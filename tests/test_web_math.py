@@ -7,6 +7,7 @@ import re
 import xml.etree.ElementTree as ET
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -22,10 +23,16 @@ def markdown(source: str) -> str:
     if not node:
         pytest.skip("no node")
     js = (f"const fs=require('fs'), vm=require('vm'); const ctx={{}}; "
-          f"vm.runInNewContext(fs.readFileSync({str(ICONS)!r}, 'utf8') + ';\\n' "
+          f"vm.runInNewContext(fs.readFileSync({str(ICONS)!r}, 'utf8') + ';" + chr(92) + "n' "
           f"+ fs.readFileSync({str(MD)!r}, 'utf8'), ctx); "
           f"process.stdout.write(ctx.markdown({json.dumps(source)}));")
-    out = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=10)
+    # A script file, not `node -e <code>`: on Windows the node shim re-reads an unquoted argument on its own
+    # command line (where < and > mean redirection), and its output is UTF-8 whatever the code page is.
+    with tempfile.TemporaryDirectory() as tmp:
+        script = Path(tmp) / "markdown_check.js"
+        script.write_text(js, encoding="utf-8")
+        out = subprocess.run([node, str(script)], capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=10)
     assert out.returncode == 0, out.stderr
     return out.stdout
 

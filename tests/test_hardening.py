@@ -392,7 +392,7 @@ def test_gc_keeps_a_recent_snapshot_of_a_missing_workdir_and_the_trace_of_a_tras
 
 @pytest.mark.parametrize("has_lock_file", [True, False], ids=["ran", "never-ran"])
 def test_trash_keeps_the_session_lock_until_the_folder_has_moved(has_lock_file, isolated_home, monkeypatch):
-    import fcntl
+    fcntl = pytest.importorskip("fcntl", reason="the test takes the session lock with fcntl.flock itself")
     folder = session.create(None, interactive=True)
     lock = folder / ".state" / "session.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
@@ -569,7 +569,7 @@ def test_snapshots_batch_restore_and_md_js_nested_links(tmp_path):
     ("__bold__, _em_ and snake_case_name", "<strong>bold</strong>, <em>em</em> and snake_case_name"),
     ("<https://a.example/c>", 'href="https://a.example/c"'),
 ])
-def test_the_pages_markdown_reads_as_the_model_writes_it(source, wanted):
+def test_the_pages_markdown_reads_as_the_model_writes_it(source, wanted, tmp_path):
     node = shutil.which("node")
     if not node:
         pytest.skip("no node")
@@ -577,5 +577,10 @@ def test_the_pages_markdown_reads_as_the_model_writes_it(source, wanted):
     js = (f"const fs=require('fs'), vm=require('vm'); const ctx={{}}; "
           f"vm.runInNewContext(fs.readFileSync({str(md_path)!r}, 'utf8'), ctx); "
           f"process.stdout.write(ctx.markdown({json.dumps(source)}));")
-    out = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=10)
+    # A script file rather than `node -e <code>`: on Windows that argument goes back through the node shim's
+    # command line, where a < or > in unquoted code is taken as redirection.
+    script = tmp_path / "markdown_check.js"
+    script.write_text(js, encoding="utf-8")
+    out = subprocess.run([node, str(script)], capture_output=True, text=True, encoding="utf-8",
+                         errors="replace", timeout=10)
     assert wanted in out.stdout, out.stdout

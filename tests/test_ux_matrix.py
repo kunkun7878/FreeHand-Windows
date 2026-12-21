@@ -57,6 +57,8 @@ def test_cli_rapid_interrupt_during_running_command_stays_clean(tmp_path, isolat
     assert "Recovered cleanly." in drv.out and "Traceback" not in drv.out
 
 
+@pytest.mark.skip(reason="obsolete since the Windows port: the win32 WSL2 gate is gone (Q5/Q22), so freehand "
+                    "now runs there and this message no longer exists")
 def test_windows_shows_friendly_wsl2_guidance_instead_of_crashing(monkeypatch, capsys):
     import sys
     from freehand import cli

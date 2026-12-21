@@ -22,7 +22,7 @@ from rich.console import Console
 from rich.text import Text
 
 from fakes import FakeResponses, call, say
-from repl_driver import Driver, wait_until
+from repl_driver import Driver, console_available, wait_until
 from test_mcp import STDIO_SERVER
 from freehand import brand, meter, session, style, tui, ui
 from freehand.runtime import auth, providers
@@ -43,6 +43,8 @@ class Session(Driver):
     """A Driver that does not wait for the input: a session may open on a question (the ways to sign in)."""
 
     def __init__(self, session_dir, cwd):
+        if not console_available():
+            pytest.skip("prompt_toolkit needs a Windows console screen buffer and this process has none")
         self._pipe = create_pipe_input()
         self.inp = self._pipe.__enter__()
         self.buf = io.StringIO()

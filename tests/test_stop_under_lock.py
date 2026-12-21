@@ -5,12 +5,14 @@ each takes it on a file descriptor of its own.
 """
 from __future__ import annotations
 
-import fcntl
 import io
 import json
 import threading
 
 import pytest
+
+# The test takes the very lock fcntl.flock gives; Windows has no fcntl (freehand.filelock covers the product there).
+fcntl = pytest.importorskip("fcntl", reason="the test locks the session file with fcntl.flock directly")
 from rich.console import Console
 
 from fakes import FakeResponses, call, say, transcript

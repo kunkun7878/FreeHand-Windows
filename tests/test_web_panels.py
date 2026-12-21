@@ -21,7 +21,14 @@ def run(script: str, *files: str) -> object:
     js = ("const fs=require('fs'), vm=require('vm'); const ctx={console}; vm.createContext(ctx); "
           + "".join(f"vm.runInContext(fs.readFileSync({str(WEB / f)!r}, 'utf8'), ctx); " for f in files)
           + f"process.stdout.write(JSON.stringify(vm.runInContext({json.dumps(script)}, ctx)));")
-    out = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=20)
+    # A script file, not `node -e <code>`: on Windows the node shim re-reads an unquoted argument on its own
+    # command line, where the <, > and => in this code mean redirection.
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "panels_check.js"
+        path.write_text(js, encoding="utf-8")
+        out = subprocess.run([node, str(path)], capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=20)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 

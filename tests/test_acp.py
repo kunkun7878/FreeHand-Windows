@@ -14,6 +14,11 @@ import pytest
 from fakes import FakeResponses, call, say
 from freehand import session
 
+# `freehand acp` speaks ACP over a non-blocking POSIX stdio pipe (select(2)); on Windows it stops with a message
+# pointing at WSL2 or `freehand web` (see docs/windows.md). The whole module drives that entry point.
+pytestmark = pytest.mark.skipif(sys.platform == "win32",
+                                reason="freehand acp is POSIX-only on Windows (non-blocking stdio + select(2))")
+
 
 class Peer:
     def __init__(self):
