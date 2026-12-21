@@ -47,7 +47,7 @@ def _is_wsl_stub(path: str) -> bool:
     windir = os.environ.get("SystemRoot", r"C:\Windows")
     if n.startswith(_norm(os.path.join(windir, "System32")) + os.sep):
         return True
-    return "\windowsapps\\" in n
+    return "\\windowsapps\\" in n
 
 
 def _probe(argv: list[str]) -> bool:
