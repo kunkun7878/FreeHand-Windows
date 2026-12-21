@@ -122,9 +122,10 @@ the same PyInstaller onedir tree to `desktop/runtime/freehand/freehand.exe`. The
 platforms.
 
 `npm run dist` leaves `desktop/dist/Freehand-<version>-x64.exe` (NSIS) and
-`desktop/dist/Freehand-<version>-x64.zip`. To install, run the `.exe` — it installs per user, without
-administrator rights, and asks for the directory — or extract the zip and run `Freehand.exe` from it. Neither
-needs Python, uv or Node; both keep sessions, settings and credentials in `%USERPROFILE%\.freehand`.
+`desktop/dist/Freehand-<version>-x64.zip`. To install, run the `.exe` — it installs for all users (Program Files
+by default), needs administrator rights and asks for the directory — or extract the zip and run `Freehand.exe`
+from it. Neither needs Python, uv or Node; both keep sessions, settings and credentials in
+`%USERPROFILE%\.freehand`.
 
 **Windows builds are not code signed.** SmartScreen reports an unknown publisher on first run: choose **More
 info**, then **Run anyway**. A locally built installer behaves the same way.

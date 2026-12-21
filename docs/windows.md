@@ -100,9 +100,9 @@ code page.
 
 [GitHub Releases](https://github.com/microsoft/FreeHand/releases) publish two Windows x64 files beside the macOS and
 Linux ones: an **NSIS installer** (`Freehand-<version>-x64.exe`) and a portable **zip** (`Freehand-<version>-x64.zip`).
-Both include the CLI; no Python, uv or Node installation is needed. The installer can be run per user without
-administrator rights and lets you choose the directory. Uninstalling does not delete your sessions and credentials in
-`%USERPROFILE%\.freehand`.
+Both include the CLI; no Python, uv or Node installation is needed. The installer installs for all users under
+`C:\Program Files\Freehand` by default, lets you choose the directory and needs the administrator rights Windows
+asks for when it starts. Uninstalling does not delete your sessions and credentials in `%USERPROFILE%\.freehand`.
 
 **The Windows builds are not code signed.** Windows SmartScreen therefore stops the first run with a "Windows
 protected your PC" prompt that names an unknown publisher. Choose **More info** and then **Run anyway**; the zip's

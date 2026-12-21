@@ -67,7 +67,7 @@
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false,
+      "perMachine": true,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "Freehand-${version}-x64.${ext}"
     },

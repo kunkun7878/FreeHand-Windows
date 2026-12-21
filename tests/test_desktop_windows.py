@@ -86,7 +86,7 @@ def test_desktop_package_uses_the_platform_bundle_script_and_ships_windows_targe
     }
     assert package["build"]["nsis"] == {
         "oneClick": False,
-        "perMachine": False,
+        "perMachine": True,
         "allowToChangeInstallationDirectory": True,
         "artifactName": "Freehand-${version}-x64.${ext}",
     }
