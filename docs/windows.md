@@ -134,6 +134,6 @@ Check for updates**, as in [desktop/README.md](../desktop/README.md).
 ## Development and CI
 
 The repository's development commands (`uv sync --extra dev`, `uv run pytest -q`) work in PowerShell as they do in a
-POSIX shell; see [CONTRIBUTING.md](../CONTRIBUTING.md). Windows runs in CI on `windows-latest`: the tests that need
-POSIX-only facilities are skipped there and listed in [tests/windows_skips.md](../tests/windows_skips.md). See
-[ci.md](ci.md) for the job layout.
+POSIX shell; see [CONTRIBUTING.md](../CONTRIBUTING.md). Windows runs in CI as `core-windows` on `windows-latest` (the
+non-browser suite, Python 3.11 in UTF-8 mode): the tests that need POSIX-only facilities are skipped there and
+listed in [tests/windows_skips.md](../tests/windows_skips.md). See [ci.md](ci.md) for the job layout.
