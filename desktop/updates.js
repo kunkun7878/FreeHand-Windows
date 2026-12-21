@@ -30,6 +30,8 @@ function latestRelease(releases, current, channel) {
 function installerNames(version, platform, arch, packageType) {
   if (platform === "darwin" && arch === "arm64") return [`Freehand-${version}-arm64.dmg`];
   if (platform === "darwin" && arch === "x64") return [`Freehand-${version}.dmg`];
+  // The NSIS installer is the only Windows package that updates in place; the zip is a manual download.
+  if (platform === "win32" && arch === "x64") return [`Freehand-${version}-x64.exe`];
   if (platform === "linux" && arch === "x64") {
     if (packageType === "deb") return [`freehand-desktop_${version}_amd64.deb`];
     if (packageType === "rpm") return [`freehand-desktop-${version}.x86_64.rpm`];
@@ -65,7 +67,7 @@ function prepareMacInstall(nativeUpdater, timeoutMs = 120000) {
   });
 }
 
-function createUpdates({ currentVersion, channel, platform, arch, packageType, macSigned,
+function createUpdates({ currentVersion, channel, platform, arch, packageType, macSigned, winSigned,
   getUpdater, showDialog, openExternal, callService, saveDrafts, prepareInstall, recoverService,
   releases = publishedReleases }) {
   let pending = null, ready = null, autoUpdater = null, failed = false, prepared = false;
@@ -133,11 +135,14 @@ function createUpdates({ currentVersion, channel, platform, arch, packageType, m
     if (ready) return install();
     const release = latestRelease(await releases(channel), currentVersion, channel);
     if (!release) return { message: `You're up to date on the ${channel} channel.` };
-    if ((platform === "darwin" && !macSigned) || (platform === "linux" && !["AppImage", "deb"].includes(packageType))
+    if ((platform === "darwin" && !macSigned) || (platform === "win32" && !winSigned)
+      || (platform === "linux" && !["AppImage", "deb"].includes(packageType))
       || !installerNames(release.tag_name.slice(1), platform, arch, packageType).length) {
       return manual(release, platform === "darwin"
         ? "This Mac build cannot install updates in place: a Developer ID signature is required."
-        : "This package cannot install updates in place.");
+        : platform === "win32"
+          ? "This Windows build cannot install updates in place: a code signature is required."
+          : "This package cannot install updates in place.");
     }
     try {
       failed = false;
@@ -149,6 +154,9 @@ function createUpdates({ currentVersion, channel, platform, arch, packageType, m
       if (!found || found.updateInfo.version !== release.tag_name.slice(1)) throw new Error("Missing update metadata");
       if (platform === "darwin" && found.updateInfo.freehandMacSigned !== true) {
         return manual(release, "This release is not marked Developer ID signed; automatic installation is disabled.");
+      }
+      if (platform === "win32" && found.updateInfo.freehandWinSigned !== true) {
+        return manual(release, "This release is not marked code signed; automatic Windows installation is disabled.");
       }
       const version = release.tag_name.slice(1);
       const expected = platform === "darwin"

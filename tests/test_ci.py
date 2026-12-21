@@ -135,7 +135,7 @@ def test_result_gate_rejects_missing_or_unaccounted_checks():
 
 def test_gate_and_workflow_account_for_the_same_jobs():
     import re
-    source = (ROOT / '.github/workflows/ci.yml').read_text().split('jobs:', 1)[1]
+    source = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8').split('jobs:', 1)[1]
     assert set(re.findall(r'^  ([\w-]+):$', source, re.MULTILINE)) == {*ci.CHECKS, 'result'}
 
 
@@ -151,7 +151,7 @@ def test_shard_numbers_are_one_based():
 
 
 def test_core_and_browser_jobs_dump_thread_stacks_when_a_test_stalls():
-    workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+    workflow = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
     for job, next_job in [('core', 'browser'), ('browser', 'runtime-python39')]:
         section = workflow.split(f'\n  {job}:', 1)[1].split(f'\n  {next_job}:', 1)[0]
         assert '-o faulthandler_timeout=120' in section
@@ -159,7 +159,7 @@ def test_core_and_browser_jobs_dump_thread_stacks_when_a_test_stalls():
 
 def test_browser_factories_use_the_shared_binary_dependency():
     for path in (ROOT / 'tests').glob('test_*.py'):
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding='utf-8'))
         for function in (node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)):
             factories = [node for node in ast.walk(function) if isinstance(node, ast.Call) and (
                 isinstance(node.func, ast.Name) and node.func.id == 'CDPPage' or
@@ -270,9 +270,25 @@ def test_parallel_shard_runner_passes_all_shards_and_reports_failures(tmp_path):
 
 
 def test_core_job_uses_in_runner_parallel_shards():
-    workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+    workflow = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
     section = workflow.split('\n  core:', 1)[1].split('\n  browser:', 1)[0]
     assert 'ci.py parallel --shards 3 --' in section
+
+
+def test_windows_core_job_runs_the_core_suite_on_a_windows_runner():
+    workflow = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+    section = workflow.split('\n  core-windows:', 1)[1].split('\n  browser:', 1)[0]
+    assert 'runs-on: windows-latest' in section
+    assert 'needs: [scope, quality]' in section
+    assert "if: needs.scope.outputs.full == 'true'" in section
+    assert 'uv sync --locked --extra dev --python 3.11' in section
+    assert 'pytest -q --suite=core' in section
+    assert 'PYTHONUTF8: "1"' in section
+    assert '-o faulthandler_timeout=120' in section
+    assert 'actions/upload-artifact@' in section
+    # the Windows job is a required check like every other platform job
+    result = workflow.split('\n  result:', 1)[1]
+    assert 'core-windows' in result.split('needs: [', 1)[1].split(']', 1)[0]
 
 
 @pytest.mark.parametrize('failed', [False, True])
@@ -299,7 +315,10 @@ def chrome_bundle(tmp_path, name='arm64'):
     resources = bundle / 'Contents/Resources'
     resources.mkdir()
     (resources / 'version').write_text('test version')
-    (resources / 'current').symlink_to('version')
+    try:
+        (resources / 'current').symlink_to('version')
+    except OSError:
+        pytest.skip('symlinks require privileges on Windows')
     return binary
 
 
@@ -342,6 +361,6 @@ def test_chrome_entrypoint_exports_prepared_path_before_browser_health_check(tmp
     assert result.returncode == 0, result.stderr
     prepared = tmp_path / 'runner/Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'
     assert output.read_text() == f'FREEHAND_CHROME={prepared}\n'
-    workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+    workflow = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
     assert workflow.index('ci.py chrome') < workflow.index('-k browser_connects') < workflow.index('--suite=browser')
     assert 'FREEHAND_CHROME: ${{ steps.chrome.outputs.chrome-path }}' not in workflow

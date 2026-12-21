@@ -12,7 +12,7 @@
     "smoke": "FREEHAND_DESKTOP_SMOKE=1 electron .",
     "app": "npm run bundle:cli && node scripts/dev-app.js",
     "dist": "npm run bundle:cli && electron-builder",
-    "bundle:cli": "sh scripts/bundle-cli.sh",
+    "bundle:cli": "node scripts/bundle-cli.js",
     "test:build-deps": "node ../tests/desktop_build_dependencies.js",
     "test:updates": "node ../tests/desktop_updates.js && node ../tests/desktop_release_updates.js"
   },
@@ -57,6 +57,20 @@
         "rpm"
       ]
     },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "artifactName": "Freehand-${version}-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Freehand-${version}-x64.${ext}"
+    },
     "extraResources": [
       {
         "from": "runtime/freehand",
@@ -90,5 +104,6 @@
     "node": ">=22.12.0"
   },
   "freehandUpdateChannel": "preview",
-  "freehandMacSigned": false
+  "freehandMacSigned": false,
+  "freehandWinSigned": false
 }

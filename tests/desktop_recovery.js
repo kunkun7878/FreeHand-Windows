@@ -12,5 +12,6 @@ try {
   recovery.ack(file, { "freehand.drafts": { a: "latest" } });
   assert.deepEqual(recovery.read(file), {});
   assert.throws(() => recovery.save(file, { credentials: "forbidden" }));
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  // Windows has no POSIX permission bits: writeFileSync's mode only controls the read-only flag there.
+  if (process.platform !== "win32") assert.equal(fs.statSync(file).mode & 0o777, 0o600);
 } finally { fs.rmSync(root, { recursive: true, force: true }); }

@@ -5,7 +5,8 @@ const { createUpdates, publishedReleases, latestRelease, installerURL, prepareMa
   = require("../desktop/updates");
 const base = "https://github.com/microsoft/FreeHand/releases";
 function release(version = "0.2.0", changes = {}) {
-  const names = [`Freehand-${version}-arm64.dmg`, `Freehand-${version}.dmg`, `Freehand-${version}.AppImage`,
+  const names = [`Freehand-${version}-arm64.dmg`, `Freehand-${version}.dmg`, `Freehand-${version}-x64.exe`,
+    `Freehand-${version}-x64.zip`, `Freehand-${version}.AppImage`,
     `freehand-desktop_${version}_amd64.deb`, `freehand-desktop-${version}.x86_64.rpm`];
   return { tag_name: `v${version}`, draft: false, prerelease: true,
     assets: names.map((name) => ({ name, browser_download_url: `${base}/download/v${version}/${name}` })), ...changes };
@@ -26,6 +27,7 @@ function fixture(options = {}) {
   engine.downloadUpdate = async () => { calls.push(["download"]); };
   engine.quitAndInstall = (...args) => { calls.push(["quit", ...args]); };
   const config = { currentVersion: "0.1.1", channel: "preview", platform: "darwin", arch: "arm64", macSigned: true,
+    winSigned: false,
     getUpdater: () => { calls.push(["updater"]); return engine; },
     releases: async (channel) => { calls.push(["releases", channel]); return [release()]; },
     showDialog: async (dialog) => { calls.push(["dialog", dialog]); return { response: answers.shift() ?? 1 }; },
@@ -75,6 +77,8 @@ test("manual links select the exact architecture and package, never arbitrary as
   assert.ok(installerURL(release(), "linux", "x64", "AppImage").endsWith(".AppImage"));
   assert.ok(installerURL(release(), "linux", "x64", "rpm").endsWith(".x86_64.rpm"));
   assert.equal(installerURL(release(), "linux", "arm64"), null);
+  assert.ok(installerURL(release(), "win32", "x64").endsWith("Freehand-0.2.0-x64.exe"));
+  assert.equal(installerURL(release(), "win32", "arm64"), null);
   const malicious = release();
   malicious.assets.forEach((asset) => { asset.browser_download_url = "https://example.invalid/installer"; });
   assert.equal(installerURL(malicious, "darwin", "arm64"), null);
@@ -85,6 +89,41 @@ test("unsigned Mac uses the matching manual installer, without loading the nativ
   assert.match((await f.check()).message, /Opened the official download/);
   assert.equal(f.count("updater"), 0);
   assert.equal(f.calls.find(([name]) => name === "open")[1], `${base}/download/v0.2.0/Freehand-0.2.0-arm64.dmg`);
+});
+
+test("unsigned Windows uses the NSIS installer as a manual download, without loading the native updater", async () => {
+  const f = fixture({ platform: "win32", arch: "x64" }); f.answers.push(0);
+  assert.match((await f.check()).message, /Opened the official download/);
+  assert.equal(f.count("updater"), 0);
+  assert.equal(f.calls.find(([name]) => name === "open")[1], `${base}/download/v0.2.0/Freehand-0.2.0-x64.exe`);
+});
+
+test("signed Windows updates in place from the NSIS installer, never from the zip", async () => {
+  const feed = (info) => async () => ({ updateInfo: { version: "0.2.0", freehandWinSigned: true,
+    files: [{ url: "Freehand-0.2.0-x64.exe", sha512: "fixture-hash" }], ...info } });
+  const f = fixture({ platform: "win32", arch: "x64", winSigned: true });
+  f.engine.checkForUpdates = feed({});
+  f.answers.push(0, 0);
+  assert.match((await f.check()).message, /Restarting/);
+  assert.equal(f.count("quit"), 1);
+  assert.equal(f.calls.find(([name]) => name === "feed")[1].url, `${base}/download/v0.2.0/`);
+  assert.equal(f.calls.filter(([name]) => name === "verify").length, 0);
+});
+
+test("a signed Windows client refuses an unsigned or incomplete update feed", async () => {
+  const feeds = [
+    { freehandWinSigned: false, files: [{ url: "Freehand-0.2.0-x64.exe", sha512: "fixture-hash" }] },
+    { freehandWinSigned: true, files: [{ url: "Freehand-0.2.0-x64.zip", sha512: "fixture-hash" }] },
+    { freehandWinSigned: true },
+  ];
+  for (const info of feeds) {
+    const f = fixture({ platform: "win32", arch: "x64", winSigned: true });
+    f.engine.checkForUpdates = async () => (info.files ? { updateInfo: { version: "0.2.0", ...info } } : null);
+    await f.check();
+    assert.equal(f.count("download"), 0);
+    assert.equal(f.count("quit"), 0);
+    assert.match(f.calls.filter(([name]) => name === "dialog").at(-1)[1].buttons[0], /download|release page/);
+  }
 });
 
 test("unsupported and missing packages offer the official release page instead of another architecture", async () => {

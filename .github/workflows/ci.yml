@@ -87,6 +87,34 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  # The Windows port runs the same core suite on a single Python version; POSIX-only tests skip themselves.
+  core-windows:
+    name: Core Windows
+    needs: [scope, quality]
+    if: needs.scope.outputs.full == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      # Windows would decode files with the ANSI code page; UTF-8 mode matches macOS/Linux and the port's contract.
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - run: uv sync --locked --extra dev --python 3.11
+      - run: >-
+          uv run --no-sync pytest -q --suite=core
+          --durations=20 --junitxml=test-results/core-windows.xml -o faulthandler_timeout=120
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: core-windows
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
   browser:
     name: Browser (${{ matrix.os }}, shard ${{ matrix.shard }}/3)
     needs: [scope, quality]
@@ -183,7 +211,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [scope, quality, core, browser, runtime-python39, install-script, desktop-dependencies]
+    needs: [scope, quality, core, core-windows, browser, runtime-python39, install-script, desktop-dependencies]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

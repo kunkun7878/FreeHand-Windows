@@ -12,8 +12,8 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 
 
 def test_desktop_package_and_lockfile_versions_match_the_cli():
-    package = json.loads((ROOT / "desktop" / "package.json").read_text())
-    lock = json.loads((ROOT / "desktop" / "package-lock.json").read_text())
+    package = json.loads((ROOT / "desktop" / "package.json").read_text(encoding="utf-8"))
+    lock = json.loads((ROOT / "desktop" / "package-lock.json").read_text(encoding="utf-8"))
     assert package["version"] == __version__
     assert lock["version"] == __version__
     assert lock["packages"][""]["version"] == __version__
@@ -27,7 +27,7 @@ def job(source, name):
 
 @pytest.mark.parametrize("workflow,publisher", [("release.yml", "pypi"), ("desktop-release.yml", "package")])
 def test_publishers_require_the_shared_checks_on_the_release_ref(workflow, publisher):
-    source = (WORKFLOWS / workflow).read_text()
+    source = (WORKFLOWS / workflow).read_text(encoding="utf-8")
     checks = job(source, "checks")
     assert checks.strip() == "uses: ./.github/workflows/ci.yml"
     publishing = job(source, publisher)
@@ -37,12 +37,16 @@ def test_publishers_require_the_shared_checks_on_the_release_ref(workflow, publi
 
 
 def test_shared_checks_cover_supported_platforms_browser_runtime_install_and_dependencies():
-    source = (WORKFLOWS / "ci.yml").read_text()
+    source = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
     assert "  workflow_call:\n" in source
     tests = job(source, "core")
     assert "os: [ubuntu-latest, macos-latest]" in tests
     assert 'python: ["3.10", "3.14"]' in tests
     assert "pytest -q --suite=core" in tests
+    windows = job(source, "core-windows")
+    assert "runs-on: windows-latest" in windows
+    assert "pytest -q --suite=core" in windows
+    assert "uv sync --locked --extra dev --python 3.11" in windows
     quality = job(source, "quality")
     for command in ("pyflakes src tests .github/scripts", "node --check", "uv build", "actionlint"):
         assert command in quality
@@ -62,7 +66,7 @@ def test_shared_checks_cover_supported_platforms_browser_runtime_install_and_dep
 
 
 def test_lockfile_excludes_the_reported_vulnerable_build_dependencies():
-    lock = json.loads((ROOT / "desktop" / "package-lock.json").read_text())
+    lock = json.loads((ROOT / "desktop" / "package-lock.json").read_text(encoding="utf-8"))
     seen = set()
     for path, package in lock["packages"].items():
         name = path.rsplit("/", 1)[-1]
@@ -78,22 +82,23 @@ def test_lockfile_excludes_the_reported_vulnerable_build_dependencies():
 
 
 def test_desktop_build_node_requirement_matches_the_toolchain_and_docs():
-    package = json.loads((ROOT / "desktop" / "package.json").read_text())
+    package = json.loads((ROOT / "desktop" / "package.json").read_text(encoding="utf-8"))
     assert package["engines"]["node"] == ">=22.12.0"
     for workflow in ("ci.yml", "desktop-release.yml"):
-        source = (WORKFLOWS / workflow).read_text()
+        source = (WORKFLOWS / workflow).read_text(encoding="utf-8")
         assert re.search(r"node-version: [\"']22[\"']", source)
         assert not re.search(r"node-version: [\"']20[\"']", source)
     for name in ("README.md", "README.zh-CN.md", "desktop/README.md"):
-        source = (ROOT / name).read_text()
+        source = (ROOT / name).read_text(encoding="utf-8")
         assert "Node 22.12" in source
-        assert "coming soon" in source and "Linux" in source
+        # the Windows port is documented next to macOS and Linux
+        assert "Linux" in source and "Windows" in source
 
 
 def test_workflows_declare_least_privilege_permissions_and_pin_third_party_actions():
     sha_ref = re.compile(r"uses:\s+[\w.-]+/[\w.-]+@[0-9a-f]{40}\b")
     for path in sorted(WORKFLOWS.glob("*.yml")):
-        source = path.read_text()
+        source = path.read_text(encoding="utf-8")
         assert re.search(r"(?m)^permissions:\n  contents: read\n", source), path.name
         for line in source.splitlines():
             stripped = line.strip()
@@ -101,14 +106,14 @@ def test_workflows_declare_least_privilege_permissions_and_pin_third_party_actio
                 if "./.github/" in stripped:
                     continue
                 assert sha_ref.search(stripped), (path.name, stripped)
-    desktop_release = (WORKFLOWS / "desktop-release.yml").read_text()
+    desktop_release = (WORKFLOWS / "desktop-release.yml").read_text(encoding="utf-8")
     assert "APPLE_API_KEY_PATH" not in desktop_release
     assert re.search(r"(?ms)allow_unsigned:.*?default:\s*false\b", desktop_release)
     assert "if: runner.os == 'macOS' && !inputs.allow_unsigned" in desktop_release
 
 
 def test_signing_secrets_reach_only_the_macos_build_and_publish_drops_checkout_credentials():
-    source = (WORKFLOWS / "desktop-release.yml").read_text()
+    source = (WORKFLOWS / "desktop-release.yml").read_text(encoding="utf-8")
     package = job(source, "package")
     job_env = re.search(r"(?ms)^    env:\n(.*?)^    steps:", package).group(1)
     assert "secrets." not in job_env                            # not to uv sync, npm ci or the tests
@@ -124,7 +129,7 @@ def test_signing_secrets_reach_only_the_macos_build_and_publish_drops_checkout_c
 
 
 def test_desktop_main_ipc_handlers_validate_trusted_sender():
-    main = (ROOT / "desktop" / "main.js").read_text()
+    main = (ROOT / "desktop" / "main.js").read_text(encoding="utf-8")
     blocks = re.findall(r"(?ms)^ipcMain\.(?:handle|on)\(\"([^\"]+)\",(.*?)(?=^\}\);|(?<=\);\n)|\Z)", main)
     assert blocks
     for channel, body in blocks:
@@ -135,7 +140,7 @@ def test_desktop_main_ipc_handlers_validate_trusted_sender():
 
 
 def test_one_required_result_checks_skips_and_failures_without_skipping_the_workflow():
-    source = (WORKFLOWS / "ci.yml").read_text()
+    source = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
     assert "paths-ignore:" not in source and "paths:" not in source.split("jobs:")[0]
     assert "cancel-in-progress:" in source and "github.event_name == 'pull_request'" in source
     assert "group: ci-${{ github.workflow }}-" in source
@@ -156,18 +161,18 @@ def test_one_required_result_checks_skips_and_failures_without_skipping_the_work
 
 
 def test_packaging_uses_validated_sources_and_smoke_tests_the_native_bundle_instead_of_repeating_pytest():
-    source = (WORKFLOWS / "desktop-release.yml").read_text()
+    source = (WORKFLOWS / "desktop-release.yml").read_text(encoding="utf-8")
     package = job(source, "package")
     assert "needs: checks" in package
     assert "pytest" not in package and "pyflakes" not in package
     for command in ("npm_audit.py", "npm run test:build-deps", "npm run bundle:cli", "npx electron-builder"):
         assert command in package
-    bundle = (ROOT / "desktop" / "scripts" / "bundle-cli.sh").read_text()
+    bundle = (ROOT / "desktop" / "scripts" / "bundle-cli.sh").read_text(encoding="utf-8")
     assert 'FREEHAND_HOME="$(mktemp -d)" desktop/runtime/freehand/freehand --version' in bundle
 
 
 def test_desktop_publishing_joins_all_platforms_and_never_lets_builders_upload():
-    source = (WORKFLOWS / "desktop-release.yml").read_text()
+    source = (WORKFLOWS / "desktop-release.yml").read_text(encoding="utf-8")
     package = job(source, "package")
     assert "--publish never" in package and "--publish always" not in source
     assert "contents: write" not in package and "GH_TOKEN" not in package
@@ -186,19 +191,21 @@ def test_desktop_publishing_joins_all_platforms_and_never_lets_builders_upload()
 
 
 def test_desktop_checks_use_persisted_channel_and_rosetta_architecture():
-    source = (ROOT / "desktop/main.js").read_text()
+    source = (ROOT / "desktop/main.js").read_text(encoding="utf-8")
     assert 'metadata.freehandUpdateChannel' in source
     assert 'metadata.freehandMacSigned === true' in source
+    assert 'metadata.freehandWinSigned === true' in source
     assert 'app.runningUnderARM64Translation ? "arm64" : process.arch' in source
     assert '"package-type"' in source and 'process.env.APPIMAGE' in source
-    package = json.loads((ROOT / "desktop/package.json").read_text())
+    package = json.loads((ROOT / "desktop/package.json").read_text(encoding="utf-8"))
     assert package["freehandUpdateChannel"] == "preview"
     assert package["freehandMacSigned"] is False
+    assert package["freehandWinSigned"] is False
     assert package["build"]["publish"][0]["channel"] == "latest"
 
 
 def test_linux_desktop_release_builds_and_collects_rpm_alongside_existing_formats():
-    package = json.loads((ROOT / "desktop" / "package.json").read_text())
+    package = json.loads((ROOT / "desktop" / "package.json").read_text(encoding="utf-8"))
     assert package["build"]["linux"]["target"] == ["AppImage", "deb", "rpm"]
     assert package["homepage"] == "https://github.com/microsoft/FreeHand"
     assert package["build"]["linux"]["maintainer"] == "Microsoft Corporation"
@@ -206,10 +213,10 @@ def test_linux_desktop_release_builds_and_collects_rpm_alongside_existing_format
         "provider": "github", "owner": "microsoft", "repo": "FreeHand", "releaseType": "draft", "channel": "latest",
     }]
 
-    source = (WORKFLOWS / "desktop-release.yml").read_text()
+    source = (WORKFLOWS / "desktop-release.yml").read_text(encoding="utf-8")
     packaging = job(source, "package")
     # The native Ubuntu runner is x64; the bundled CLI and Electron must have the same architecture.
-    assert "os: [macos-15, macos-15-intel, ubuntu-24.04]" in packaging
+    assert "os: [macos-15, macos-15-intel, ubuntu-24.04, windows-latest]" in packaging
     linux_deps = re.search(
         r"(?ms)^      - name: Install Linux packaging tools\n(.*?)(?=^      - )", packaging,
     )

@@ -18,7 +18,9 @@ const DEVELOPMENT = !app.isPackaged || Boolean(require("./package.json").freehan
 const SMOKE = process.env.FREEHAND_DESKTOP_SMOKE === "1";   // load the page, report, quit: for checking a build
 const recovery = require("./recovery");
 const { createNotices } = require("./notice");
-const INSTALL = "curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh | sh";
+const INSTALL = process.platform === "win32"
+  ? "irm https://raw.githubusercontent.com/microsoft/FreeHand/main/install.ps1 | iex"
+  : "curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh | sh";
 let win = null;
 let unseenTurns = 0;
 let serviceBin = null, restarting = null, serviceStale = false;
@@ -34,14 +36,17 @@ function findFreehand() {
       process.platform === "win32" ? "freehand.exe" : "freehand");
     try { fs.accessSync(local, fs.constants.X_OK); return local; } catch { /* use the installed CLI */ }
   }
-  const bundled = path.join(process.resourcesPath || __dirname, "freehand", "freehand");
+  // Windows ships the same PyInstaller onedir build; its executable carries the .exe suffix.
+  const bundled = path.join(process.resourcesPath || __dirname, "freehand",
+    process.platform === "win32" ? "freehand.exe" : "freehand");
   try { fs.accessSync(bundled, fs.constants.X_OK); return bundled; } catch { /* development checkout */ }
   const chosen = readState().cli;
   if (chosen) { try { fs.accessSync(chosen, fs.constants.X_OK); return chosen; } catch { /* moved */ } }
   const dirs = [...(process.env.PATH || "").split(path.delimiter), path.join(os.homedir(), ".local", "bin"),
                 "/opt/homebrew/bin", "/usr/local/bin"];
+  const executable = process.platform === "win32" ? "freehand.exe" : "freehand";
   for (const dir of dirs) {
-    const candidate = path.join(dir, "freehand");
+    const candidate = path.join(dir, executable);
     try {
       fs.accessSync(candidate, fs.constants.X_OK);
       return candidate;
@@ -461,6 +466,7 @@ async function checkUpdates() {
     const { createUpdates, prepareMacInstall } = require("./updates");
     installedUpdates = createUpdates({ currentVersion: app.getVersion(),
       channel: metadata.freehandUpdateChannel, macSigned: metadata.freehandMacSigned === true,
+      winSigned: metadata.freehandWinSigned === true,
       platform: process.platform, arch: app.runningUnderARM64Translation ? "arm64" : process.arch, packageType,
       getUpdater: () => require("electron-updater").autoUpdater,
       showDialog: (options) => dialog.showMessageBox(win, options), openExternal: (url) => shell.openExternal(url),

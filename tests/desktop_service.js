@@ -75,7 +75,8 @@ function harness(first) {
         return JSON.stringify({ session: "#session/s1" });
       } };
       if (name === "node:os") return { homedir: () => "/home" };
-      if (name === "node:path") return path;
+      // The simulated app is a macOS one, so its paths are POSIX paths on every host.
+      if (name === "node:path") return path.posix;
       if (name === "./package.json") return { freehandDevelopment: true };
       if (name === "./notice") return { createNotices: () => ({ close() {} }) };
       if (name === "./recovery") return {
