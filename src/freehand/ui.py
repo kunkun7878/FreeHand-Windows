@@ -40,8 +40,8 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
-from freehand import (__version__, attachments, brand, cli, connections, export, hooks, inputs, meter, session,
-                      style, tui, usercommands)
+from freehand import (__version__, attachments, brand, cli, connections, export, hooks, i18n, inputs, meter,
+                      session, style, tui, usercommands)
 from freehand.runtime import auth, providers
 from freehand.runtime.agent import Agent, Cancelled, SessionBusy, image_part, plan_signs
 from freehand.snapshots import SnapshotConflict, SnapshotError, Snapshots
@@ -77,6 +77,7 @@ COMMAND_GROUPS = [
         "/mcp": "your MCP servers and their tools",
         "/skills": "the skills a new session here is told about",
         "/theme": "dark or light colours, or auto (the terminal's)",
+        "/language": "the interface language (English or Simplified Chinese)",
         "/vim": "vim keys in the input, or back to the usual ones",
         "/mouse": "turn mouse capture off (the terminal selects) or back on (wheel scrolls, drag copies)",
         "/help": "commands and keys",
@@ -194,13 +195,15 @@ def cost_text(agent: Agent, long: bool = True) -> str:
 
 def status_text(agent: Agent) -> str:
     m, cfg = agent.meta, agent.cfg
-    cached = f" ({100 * m['cached_tokens'] / m['input_tokens']:.0f}% cached)" if m["input_tokens"] else ""
+    cached = (i18n.t(f" ({100 * m['cached_tokens'] / m['input_tokens']:.0f}% cached)")
+              if m["input_tokens"] else "")
     cost = f" · {cost_text(agent)}" if cost_text(agent) else ""
     window = cfg.get("context_window")
     used = (f"{kfmt(m['last_context_tokens'])}/{kfmt(window)} ({100 * m['last_context_tokens'] / window:.0f}%)"
             if window else kfmt(m["last_context_tokens"]))
-    return (f"{cfg['model']} · {cfg.get('reasoning_effort')} · context {used} · "
-            f"session in {kfmt(m['input_tokens'])}{cached} out {kfmt(m['output_tokens'])}{cost}")
+    return (f"{cfg['model']} · {cfg.get('reasoning_effort')} · {i18n.t('context')} {used} · "
+            f"{i18n.t('session in')} {kfmt(m['input_tokens'])}{cached} {i18n.t('out')} "
+            f"{kfmt(m['output_tokens'])}{cost}")
 
 
 def context_share(agent: Agent) -> float | None:
@@ -423,11 +426,11 @@ def summary_text(commands: list[str], active: bool) -> Text:
     t = Text()
     for i, kind in enumerate(k for k in KINDS if k in counts):
         doing, did, one, many = KINDS[kind]
-        verb = doing if active else did
+        verb = i18n.t(doing if active else did)
         n = counts[kind]
         t.append((verb if i == 0 else ", " + verb[0].lower() + verb[1:]) + " ")
         t.append(str(n), style="bold")
-        t.append(" " + (one if n == 1 else many))
+        t.append(" " + i18n.t(one if n == 1 else many))
     if active:
         t.append("…")
     return t
@@ -979,14 +982,14 @@ class Renderer:
     def notice(self, text: str, style_: str = "dim") -> None:
         self.close_line()
         self.gap("notice", aside=True)
-        self.c.print(self.threaded(Text(clean(text), style=style_)))
+        self.c.print(self.threaded(Text(clean(i18n.t(text)), style=style_)))
 
     def interrupted(self) -> None:
         if self.group and self.group.calls and self.group.calls[-1]["result"] is None:
             self.group.calls[-1]["result"] = STOPPED      # its run reads "Ran …", not "Running …", from here on
         self.settle(finished=False)
-        t = Text("Interrupted", style="err")
-        t.append(" · tell the model what to do instead", style="dim")
+        t = Text(i18n.t("Interrupted"), style="err")
+        t.append(i18n.t(" · tell the model what to do instead"), style="dim")
         self.close_turn(t)
 
     # ---- tools -------------------------------------------------------------------------------------------------- #
@@ -1271,8 +1274,8 @@ class Interactive:
     """The input stays at the bottom while the model works in a background thread. Enter while it works sends a
     message for its next step; Esc or Ctrl-C stops the turn; Ctrl-D quits when idle."""
 
-    BUSY_OK = {"/help", "/status", "/usage", "/thinking", "/theme", "/skills", "/diff", "/copy", "/quit", "/vim",
-               "/mouse"}
+    BUSY_OK = {"/help", "/status", "/usage", "/thinking", "/theme", "/language", "/skills", "/diff", "/copy",
+               "/quit", "/vim", "/mouse"}
 
     def __init__(self, session_dir: Path, cwd: Path, *, console: Console | None = None,
                  pt_input: Any = None, pt_output: Any = None, first: str | None = None,
@@ -1615,7 +1618,8 @@ class Interactive:
         """The logo's f with the name and the slogan beside it, then what this session is: the model and the
         sign-in, and the folder. Where the row is too short the sign-in goes first, then the provider: the model is
         what a glance is for. A long folder keeps its end, which is what tells it apart."""
-        cfg, plan = self.agent.cfg, plan_text(self.agent).split(" · Manage")[0].removeprefix("Using ")
+        cfg, plan = (self.agent.cfg,
+                     i18n.t(plan_text(self.agent).split(" · Manage")[0].removeprefix("Using ")))
         provider = str(cfg.get("provider") or "openai-responses")
         drawn = not c.options.ascii_only and c.width >= brand.WIDTH + 24      # the f needs braille, and some room
         room = c.width - (brand.WIDTH + 5 if drawn else 2) - 1
@@ -1623,7 +1627,7 @@ class Interactive:
         extra = ([provider] if provider != "openai-responses" else []) + [plan]
         while extra and tui.get_cwidth(" · ".join(parts + extra)) > room:
             extra.pop()
-        about = Text(" · ".join(parts + extra), style="dim")
+        about = Text(i18n.t(" · ".join(parts + extra)), style="dim")
         where = short_path(self.cwd)
         if tui.get_cwidth(where) > room:
             where = "…" + tui.cells(where, tui.get_cwidth(where) - room + 1, tui.get_cwidth(where))
@@ -1715,10 +1719,11 @@ class Interactive:
     def goodbye(self) -> str:
         """The line left in the terminal: what the session used, and how to come back to it."""
         m = self.agent.meta
-        used = [f"{kfmt(m['input_tokens'])} in · {kfmt(m['output_tokens'])} out"] if m.get("input_tokens") else []
+        used = ([i18n.t(f"{kfmt(m['input_tokens'])} in · {kfmt(m['output_tokens'])} out")]
+                if m.get("input_tokens") else [])
         cost = cost_text(self.agent, long=False)
-        return " · ".join(["Session saved", *used, *([cost] if cost else []),
-                           f"freehand -c resumes it here (or --resume {self.dir.name})"])
+        return " · ".join([i18n.t("Session saved"), *used, *([cost] if cost else []),
+                           i18n.t(f"freehand -c resumes it here (or --resume {self.dir.name})")])
 
     def follow_output(self) -> None:
         """With ctrl+o open, the running command's whole output grows in the log as it comes."""
@@ -2165,7 +2170,8 @@ class Interactive:
             self.asking = None
 
     def say(self, text: str, style_: str = "") -> None:
-        self.renderer.info(Text(clean(text), style=style_))
+        # a command's answer: every one of them is written in English in the code and translated here
+        self.renderer.info(Text(clean(i18n.t(text)), style=style_))
 
     # ---- rewind (Esc Esc) ------------------------------------------------------------------------------------------ #
     def messages(self) -> list[dict[str, Any]]:
@@ -2367,10 +2373,11 @@ class Interactive:
             for n, (title, group) in enumerate(COMMAND_GROUPS):
                 if n:
                     table.add_row("", "")
-                table.add_row(Text(title, style="title"), "")
+                table.add_row(Text(i18n.t(title), style="title"), "")
                 for name, about in group.items():
-                    table.add_row(Text("  " + name, style="accent"), about)
-            keys = tui.SHORTCUTS + [("\\ enter", "new line"), ("?", "these keys")]
+                    table.add_row(Text("  " + name, style="accent"), i18n.t(about))
+            keys = [(k, i18n.t(w)) for k, w in tui.SHORTCUTS] + [("\\ enter", i18n.t("new line")),
+                                                                 ("?", i18n.t("these keys"))]
             key_w, what_w = max(len(k) for k, _ in keys), max(len(w) for _, w in keys)
             cols = max(1, min(3, (room + 2) // (key_w + what_w + 4)))
             rows = -(-len(keys) // cols)
@@ -2384,7 +2391,8 @@ class Interactive:
                     i = c * rows + r
                     cells += list(keys[i]) if i < len(keys) else ["", ""]
                 grid.add_row(*cells)
-            return Group(table, Text(""), Text("Keys", style="title"), Padding(grid, (0, 0, 0, 2)))
+            return Group(table, Text(""), Text(i18n.t("Keys"), style="title"),
+                         Padding(grid, (0, 0, 0, 2)))
         self.renderer.info(Deferred(build))
 
     def credentials(self) -> list[str]:
@@ -2418,20 +2426,29 @@ class Interactive:
         grid.add_column()
         window = cfg.get("context_window")
         used = m["last_context_tokens"]
-        cached = f" ({100 * m['cached_tokens'] / m['input_tokens']:.0f}% cached)" if m["input_tokens"] else ""
-        grid.add_row("Model", f"{cfg['model']} · {cfg.get('reasoning_effort')} · {cfg.get('provider') or 'openai-responses'}")
-        grid.add_row("Account", plan_text(self.agent))
-        grid.add_row("Credentials", " · ".join(self.credentials()) or Text("none: /login", style="warn"))
-        grid.add_row("Context", f"{used:,} tokens" + (f" of {window:,} ({100 * used / window:.0f}%)" if window else ""))
-        grid.add_row("This session", f"model calls {m['model_calls']} · tool calls {m['tool_calls']} · context edits "
-                                     f"{m['transcript_edits']}")
-        grid.add_row("Tokens", f"in {m['input_tokens']:,}{cached} · out {m['output_tokens']:,}" +
-                     (f" · {cost_text(self.agent)}" if cost_text(self.agent) else ""))
+        cached = (i18n.t(f" ({100 * m['cached_tokens'] / m['input_tokens']:.0f}% cached)")
+                  if m["input_tokens"] else "")
+        grid.add_row(i18n.t("Model"),
+                     f"{cfg['model']} · {cfg.get('reasoning_effort')} · "
+                     f"{cfg.get('provider') or 'openai-responses'}")
+        grid.add_row(i18n.t("Account"), i18n.t(plan_text(self.agent)))
+        grid.add_row(i18n.t("Credentials"), i18n.t(" · ".join(self.credentials()))
+                     or Text(i18n.t("none: /login"), style="warn"))
+        grid.add_row(i18n.t("Context"),
+                     i18n.t(f"{used:,} tokens" + (f" of {window:,} ({100 * used / window:.0f}%)"
+                                                  if window else "")))
+        grid.add_row(i18n.t("This session"),
+                     i18n.t(f"model calls {m['model_calls']} · tool calls {m['tool_calls']} · context edits "
+                            f"{m['transcript_edits']}"))
+        grid.add_row(i18n.t("Tokens"),
+                     f"{i18n.t('in')} {m['input_tokens']:,}{cached} · "
+                     f"{i18n.t('out')} {m['output_tokens']:,}"
+                     + (f" · {cost_text(self.agent)}" if cost_text(self.agent) else ""))
         servers = len(mcp.servers(session.load_settings()))
         skills = len(session.skills(self.cwd, cfg.get("project_instructions", True) is not False))
-        grid.add_row("Extras", f"{servers} MCP server{'s' * (servers != 1)} (/mcp) · "
-                               f"{skills} skill{'s' * (skills != 1)} (/skills)")
-        grid.add_row("Session", short_path(self.dir))
+        grid.add_row(i18n.t("Extras"), i18n.t(f"{servers} MCP server{'s' * (servers != 1)} (/mcp) · "
+                                              f"{skills} skill{'s' * (skills != 1)} (/skills)"))
+        grid.add_row(i18n.t("Session"), short_path(self.dir))
         self.renderer.info(grid)
 
     def command(self, text: str) -> str | None:
@@ -2534,6 +2551,25 @@ class Interactive:
             self.renderer.thinking = arg
             session.save_setting("show_thinking", arg)
             self.say(f"Reasoning summaries: {arg} (the full text is always kept in the transcript)")
+        elif cmd == "/language":
+            names = list(i18n.LANGUAGES)
+            if not arg:
+                now = i18n.current()
+                pick = self.select("Interface language",
+                                   [(n, " · ".join(x for x in (i18n.LANGUAGES[n], "current" if n == now else "")
+                                                   if x)) for n in names],
+                                   initial=names.index(now) if now in names else 0, filterable=False)
+                arg = names[pick] if pick is not None else ""
+            code = i18n.normalize(arg)
+            if code:
+                if code != i18n.current():
+                    i18n.set_language(code)
+                    self.refresh()              # the placeholder, the hints and the footer are drawn again
+            elif arg:
+                self.say(f"use one of: {', '.join(names)}", "err")
+            now = i18n.current()
+            self.say(f"Language: {i18n.LANGUAGES.get(now, now)} ({now})"
+                     + ("" if arg else f" · /language takes one of: {', '.join(names)}"))
         elif cmd == "/theme":
             names = list(style.THEMES)
             about = {"auto": "follow terminal appearance; /theme auto refreshes the background"}
@@ -2595,7 +2631,8 @@ class Interactive:
             grid.add_column(style="dim")
             for s in found:
                 grid.add_row(s["name"], s["description"])
-            self.renderer.info(grid if found else Text("No skills: `freehand skills` says where they go.", style="dim"))
+            self.renderer.info(grid if found else
+                               Text(i18n.t("No skills: `freehand skills` says where they go."), style="dim"))
         elif cmd == "/new":
             self.open(session.create(self.cwd, interactive=True, overrides={**self.overrides, **self.permissions()}))
             self.forget_inputs()
@@ -2618,7 +2655,8 @@ class Interactive:
             self.renderer.info(link)
         elif cmd == "/usage":
             m = self.agent.meta
-            cached = f" ({100 * m['cached_tokens'] / m['input_tokens']:.0f}% cached)" if m["input_tokens"] else ""
+            cached = (i18n.t(f" ({100 * m['cached_tokens'] / m['input_tokens']:.0f}% cached)")
+                      if m["input_tokens"] else "")
             cost = f" · {cost_text(self.agent)}" if cost_text(self.agent) else ""
             calls = m["model_calls"]
             self.say(f"This session: {calls} model call{'s' * (calls != 1)} · in {m['input_tokens']:,}{cached} · "

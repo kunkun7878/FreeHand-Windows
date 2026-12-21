@@ -45,7 +45,7 @@ from prompt_toolkit.layout.utils import explode_text_fragments
 from prompt_toolkit.selection import PasteMode, SelectionState, SelectionType
 from prompt_toolkit.utils import get_cwidth
 
-from freehand import meter, usercommands
+from freehand import i18n, meter, usercommands
 
 Fragments = list[tuple[str, str]]
 SHORTCUTS = [("/", "commands"), ("@", "mention a file"), ("!", "shell command"),
@@ -270,7 +270,8 @@ class ScreenLog:
                                   min(sel[1][1] if n == sel[1][0] else 10**6, hi))
             out.append(frags)
         if self.offset and out:
-            out[-1] = [("class:dim", f"  ↓ {self.offset} newer lines · scroll down, PgDn or End")]
+            out[-1] = [("class:dim",
+                         i18n.t(f"  ↓ {self.offset} newer lines · scroll down, PgDn or End"))]
         return out
 
     def plain(self, n: int) -> str:
@@ -938,7 +939,8 @@ class InputArea:
             put()
 
     def flash(self, text: str, seconds: float = 4.0) -> None:
-        self.flash_text, self.flash_until = text, time.time() + seconds
+        # every message the input area says of its own goes through here: one place to translate them
+        self.flash_text, self.flash_until = i18n.t(text), time.time() + seconds
         self.app.invalidate()
 
     def shell_mode(self) -> bool:
@@ -1299,8 +1301,9 @@ class InputArea:
 
         def placeholder() -> Fragments:
             if self.host.busy:
-                return [("class:placeholder", "Write to the model; it reads this before its next step")]
-            return [("class:placeholder", "Ask anything · / commands · @ files")]
+                return [("class:placeholder",
+                         i18n.t("Write to the model; it reads this before its next step"))]
+            return [("class:placeholder", i18n.t("Ask anything · / commands · @ files"))]
 
         control = BufferControl(buffer=self.buffer, input_processors=[ConditionalProcessor(
             AfterInput(placeholder), filter=Condition(lambda: not self.buffer.text)), ShellMark()])
@@ -1308,7 +1311,7 @@ class InputArea:
                                    get_line_prefix=prefix, dont_extend_height=True)
         self.find_window = Window(BufferControl(buffer=self.find), height=1,
                                   get_line_prefix=lambda line, wrap: [("class:accent.bold", "⌕ "),
-                                                                      ("class:dim", "search: ")])
+                                                                      ("class:dim", i18n.t("search: "))])
         finding = Condition(lambda: self.finding is not None)
         rule = lambda: "class:rule.shell" if self.shell_mode() else "class:rule"     # noqa: E731
         return HSplit([
@@ -1354,26 +1357,29 @@ class InputArea:
             out.append(("class:suggest.selected" if sel else "class:suggest", pad(fit(label, label_w - 1), label_w)))
             if desc and width - label_w - 4 >= 12:
                 out.append(("class:suggest.desc.selected" if sel else "class:suggest.desc",
-                            fit(desc, width - label_w - 4)))
+                            fit(i18n.t(desc), width - label_w - 4)))
             out.append(("", "\n"))
         if len(self.menu) > MENU_ROWS:
-            return out + [("class:dim", f"   {self.menu_at + 1} of {len(self.menu)} · ↑↓ for more")]
+            return out + [("class:dim",
+                           i18n.t(f"   {self.menu_at + 1} of {len(self.menu)} · ↑↓ for more"))]
         return out[:-1]
 
     def _help(self) -> Fragments:
         """The shortcuts in as many columns as fit, each key in its own column so the eye can run down them."""
         width = self._width()
-        key_w = max(get_cwidth(k) for k, _ in SHORTCUTS) + 1
-        what_w = max(get_cwidth(w) for _, w in SHORTCUTS) + 1
+        # the words are translated here, not in SHORTCUTS: a list built at import would keep the first language
+        shortcuts = [(k, i18n.t(w)) for k, w in SHORTCUTS]
+        key_w = max(get_cwidth(k) for k, _ in shortcuts) + 1
+        what_w = max(get_cwidth(w) for _, w in shortcuts) + 1
         cols = max(1, min(3, (width - 1) // (2 + key_w + what_w)))
-        rows = -(-len(SHORTCUTS) // cols)
+        rows = -(-len(shortcuts) // cols)
         lines: list[Fragments] = []
         for r in range(rows):                                   # filled down the columns: related keys stay together
             line: Fragments = []
             for c in range(cols):
                 i = c * rows + r
-                if i < len(SHORTCUTS):
-                    key, what = SHORTCUTS[i]
+                if i < len(shortcuts):
+                    key, what = shortcuts[i]
                     line += [("class:key", "  " + pad(key, key_w)), ("class:dim", pad(what, what_w))]
             lines.append(line)
         available = max(2, _rows(self.app) - 5 - (2 if self.host.busy else 0))
@@ -1386,7 +1392,8 @@ class InputArea:
         for line in shown:
             out += line + [("", "\n")]
         if paged:
-            out.append(("class:dim", f" {self.help_page + 1}/{pages} · ↑↓ more · esc close"))
+            out.append(("class:dim",
+                        i18n.t(f" {self.help_page + 1}/{pages} · ↑↓ more · esc close")))
         elif out:
             out.pop()
         return out
@@ -1394,16 +1401,19 @@ class InputArea:
     def _hints(self) -> Fragments:
         if self.finding:
             which, count = self.found
-            got = (f"{which} of {count}" if count else "no match") if self.find.text else "type to search"
-            return [("class:accent", got), ("class:dim", " · enter/n older · N newer · esc close")]
+            got = i18n.t((f"{which} of {count}" if count else "no match") if self.find.text
+                         else "type to search")
+            return [("class:accent", got),
+                    ("class:dim", i18n.t(" · enter/n older · N newer · esc close"))]
         if self.vim and self.app.vi_state.input_mode != InputMode.INSERT:
-            return [("class:accent", "-- NORMAL --"), ("class:dim", " · i or a to type")]
+            return [("class:accent", i18n.t("-- NORMAL --")),
+                    ("class:dim", i18n.t(" · i or a to type"))]
         if self.shell_mode():
-            return [("class:prompt.shell", "! shell"),
-                    ("class:dim", " · the model sees the output · !! keeps it private")]
+            return [("class:prompt.shell", i18n.t("! shell")),
+                    ("class:dim", i18n.t(" · the model sees the output · !! keeps it private"))]
         if self.host.busy:
-            return [("class:dim", "enter queues a message")]
-        return [("class:dim", "? for shortcuts")]
+            return [("class:dim", i18n.t("enter queues a message"))]
+        return [("class:dim", i18n.t("? for shortcuts"))]
 
     def _status_line(self) -> str | None:
         """The user's status-line command output, if any (one row above the footer)."""
@@ -1437,7 +1447,8 @@ class InputArea:
         nominal = meter.bar_width(width, self.bar_kind) if level is not None else 0
 
         def build(n: int, with_cost: bool, with_hint: bool, with_box: bool) -> tuple[Fragments, Fragments, int, str]:
-            label = "context " if n else f"{round(level * 100)}% context" if level is not None else ""
+            label = (i18n.t("context ") if n else
+                     i18n.t(f"{round(level * 100)}% context") if level is not None else "")
             right: Fragments = [("class:dim", label)] if label else []
             if n:
                 cells = meter.footer(level or 0.0, n, self.host.palette, self.bar_kind)
@@ -1505,13 +1516,14 @@ def picker_body(title: str, rows: list[tuple[str, str]], shown: list[int], at: i
     band) and the keys. A short list is read whole: its labels wrap, and details that do not fit beside them (or
     would sit far from a short label) go under them. A long list keeps a row each and cuts what does not fit.
     Widths are in terminal cells, so rows with CJK or emoji in them line up with the rest."""
+    title, subtitle = i18n.t(title), i18n.t(subtitle)
     out: Fragments = [("class:title", f" {fit(title, max(width - 2, 8))}\n")]
     for para in subtitle.splitlines():
         for line in wrap(para.strip(), max(width - 2, 8)):
             out.append(("class:dim", f" {line}\n"))
     out.append(("", "\n"))
     if not shown:
-        out.append(("class:dim", "   nothing matches\n"))
+        out.append(("class:dim", i18n.t("   nothing matches\n")))
     pos = shown.index(at) if at in shown else 0
     start = max(0, min(pos - PICKER_ROWS // 2, len(shown) - PICKER_ROWS))
     room = max(width - 4, 12)                                 # after the mark, and a cell free at the right edge
@@ -1540,7 +1552,7 @@ def picker_body(title: str, rows: list[tuple[str, str]], shown: list[int], at: i
             for extra in wrap(detail, room - 2):
                 out += [(desc, pad("     " + extra, width if sel else 0)), ("", "\n")]
     if len(shown) > PICKER_ROWS:
-        out.append(("class:dim", f"   {pos + 1} of {len(shown)}\n"))
+        out.append(("class:dim", i18n.t(f"   {pos + 1} of {len(shown)}\n")))
     out.append(("class:dim", "\n " + fit(hint, max(width - 2, 8))))
     if height is not None and sum(text.count("\n") for _, text in out) + 1 > height:
         # A compact page keeps the selected choice and cancel key visible even in a split terminal.
@@ -1555,8 +1567,8 @@ def picker_body(title: str, rows: list[tuple[str, str]], shown: list[int], at: i
                     ("class:suggest.selected" if selected else "class:suggest",
                      fit(rows[i][0], max(width - 4, 1))), ("", "\n")]
         if not shown:
-            out.append(("class:dim", "   nothing matches\n"))
-        out.append(("class:dim", f" {pos + 1 if shown else 0} of {len(shown)}\n"))
+            out.append(("class:dim", i18n.t("   nothing matches\n")))
+        out.append(("class:dim", i18n.t(f" {pos + 1 if shown else 0} of {len(shown)}\n")))
         out.append(("class:dim", " " + fit(hint, max(width - 2, 1))))
     return out
 
@@ -1594,6 +1606,8 @@ def select(title: str, rows: list[tuple[str, str]], *, style: Any, subtitle: str
     *typed* ("Use “{}”", detail): what was typed is offered as a row of its own when no label is exactly it, and
     returned as a str when picked. *actions* {key: name}: a key that ends the question with (name, index of the
     row it was on, or None); *keys* says them in the hint."""
+    title = i18n.t(title)
+    rows = [(i18n.t(label), i18n.t(detail)) for label, detail in rows]
     state = {"at": max(0, min(initial, len(rows) - 1)), "filter": ""}
     extra = len(rows)                                        # the index of the typed row
 
@@ -1610,9 +1624,11 @@ def select(title: str, rows: list[tuple[str, str]], *, style: Any, subtitle: str
         return found + [extra] if offered() else found
 
     def body() -> Fragments:
-        hint = "↑↓ move · enter select · esc cancel" + (f" · {keys}" if keys else "")
+        hint = i18n.t("↑↓ move · enter select · esc cancel")
+        hint += f" · {i18n.t(keys)}" if keys else ""
         if filterable:
-            hint += f" · filter: {state['filter']}" if state["filter"] else " · type to filter"
+            hint += (f"{i18n.t(' · filter: ')}{state['filter']}" if state["filter"]
+                     else i18n.t(" · type to filter"))
         return picker_body(title, every(), shown(), int(state["at"]), _columns(app), subtitle=subtitle, hint=hint,
                            height=max(4, _rows(app) - (2 if log is not None else 0)))
 
@@ -1676,7 +1692,9 @@ def select(title: str, rows: list[tuple[str, str]], *, style: Any, subtitle: str
 
 def confirm(question: str, *, style: Any, yes: str = "Yes", no: str = "No", input: Any = None,
             output: Any = None) -> bool:
-    return select(question, [(yes, ""), (no, "")], style=style, filterable=False, input=input, output=output) == 0
+    question, yes, no = i18n.t(question), i18n.t(yes), i18n.t(no)
+    return select(question, [(yes, ""), (no, "")], style=style, filterable=False, input=input,
+                  output=output) == 0
 
 
 def secret(title: str, *, style: Any, subtitle: str = "", input: Any = None, output: Any = None,
@@ -1690,6 +1708,7 @@ def ask(title: str, *, style: Any, subtitle: str = "", default: str = "", input:
         log: ScreenLog | None = None, hidden: bool = False) -> str | None:
     """A line to type (*hidden*: shown as dots, its spaces dropped, as a key's are): Enter returns it, Esc gives it
     up (None)."""
+    title, subtitle = i18n.t(title), i18n.t(subtitle)
     buffer = Buffer(multiline=False, document=Document(default, len(default)))
 
     def head() -> Fragments:
@@ -1699,8 +1718,9 @@ def ask(title: str, *, style: Any, subtitle: str = "", default: str = "", input:
         return out
 
     def foot() -> Fragments:
-        count = f"{len(buffer.text)} characters · " if buffer.text and hidden else ""
-        return [("class:dim", f"\n {count}enter {'save' if hidden else 'done'} · esc cancel")]
+        count = i18n.t(f"{len(buffer.text)} characters · ") if buffer.text and hidden else ""
+        keys = i18n.t("enter save · esc cancel" if hidden else "enter done · esc cancel")
+        return [("class:dim", f"\n {count}{keys}")]
 
     kb = KeyBindings()
 
@@ -1750,14 +1770,15 @@ def wait(label: str, work: Callable[[], Any], *, style: Any, input: Any = None, 
     def body() -> Fragments:
         secs = time.time() - t0
         width = _columns(app)
-        keys = " · esc to stop waiting" + (" · ctrl+o all of it" if tail else "")
+        keys = i18n.t(" · esc to stop waiting")
+        keys += i18n.t(" · ctrl+o all of it") if tail else ""
         out: Fragments = [("class:accent", f" {SPIN[int(secs * 8) % len(SPIN)]} "), ("", label),
                           ("class:dim", f"  {duration(secs)}{keys}")]
         lines = (tail() if tail else "").rstrip("\n").splitlines()
         rows = _rows(app)
         keep = max(rows - 6, 3) if whole[0] else TAIL_LINES
         if len(lines) > keep:
-            lines = [f"… +{len(lines) - keep + 1} lines"] + lines[-(keep - 1):]
+            lines = [i18n.t(f"… +{len(lines) - keep + 1} lines")] + lines[-(keep - 1):]
         for line in lines:
             out += [("", "\n"), ("class:rule", "   │ "),
                     ("class:dim", fit(OSC.sub("", line).expandtabs(4), max(width - 6, 10)))]
@@ -1815,14 +1836,15 @@ def _rows(app: Application[Any]) -> int:
 def ago(ts: float, now: Callable[[], float] = time.time) -> str:
     s = max(0, int(now() - ts))
     if s < 60:
-        return "just now"
+        return i18n.t("just now")
     if s < 3600:
-        return f"{s // 60}m ago"
+        return i18n.t(f"{s // 60}m ago")
     if s < 86400:
-        return f"{s // 3600}h ago"
+        return i18n.t(f"{s // 3600}h ago")
     if s < 2 * 86400:
-        return "yesterday"
-    return f"{s // 86400}d ago" if s < 30 * 86400 else time.strftime("%Y-%m-%d", time.localtime(ts))
+        return i18n.t("yesterday")
+    return (i18n.t(f"{s // 86400}d ago") if s < 30 * 86400
+            else time.strftime("%Y-%m-%d", time.localtime(ts)))
 
 
 def duration(seconds: float) -> str:

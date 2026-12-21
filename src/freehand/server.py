@@ -75,6 +75,9 @@ PAGE_COMMANDS = ("new", "model", "effort", "diff", "undo", "rewind", "context", 
                  "skills", "login", "settings", "help", "pin", "archive")
 SETTINGS = {"show_thinking": (None, "titles", "full", "off"), "web_theme": (None, "system", "light", "dark"),
             "notify": (None, "bell", "system", "off"), "progress_updates": (None, False, True),
+            # the interface language of the terminal, the page and the desktop menu (`freehand.i18n`); not a model
+            # setting: it never picks a provider, a model or an endpoint
+            "language": (None, "en", "zh"),
             "next_question": (None, False, True)}
 KEYS = {name: (f"{spec['label']} API key", spec["provider"], spec["api_key_env"])
         for name, spec in session.SERVICES.items() if spec.get("api_key_env")}
@@ -469,6 +472,8 @@ class Hub:
                 "trust": session.trust(cwd) if cwd else None, "project": session.project_key(cwd) if cwd else None,
                 "efforts": session.model_efforts(fresh), "default_efforts": list(ui.EFFORTS),
                 "theme": settings.get("web_theme") or "dark",
+                # the interface language of `freehand.i18n` ("en" or "zh"), shared with the terminal and the menu
+                "language": settings.get("language") or "en",
                 # not set, the page shows thoughts as text (the terminal, short of room, shows their titles); the
                 # work of a turn is folded into one line either way
                 "show_thinking": settings.get("show_thinking") or "full",

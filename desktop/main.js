@@ -166,45 +166,74 @@ async function pickFolder() {
   return picked.filePaths[0];
 }
 
+// The menu is the main process's own: its words follow the language saved in ~/.freehand/config.json (the file the
+// terminal and the page write, "language": "zh" for Simplified Chinese), read again whenever the menu is built. The
+// items Electron draws itself by role (about, quit, undo, zoom, window…) keep the system's language: no label here.
+const MENU_WORDS = {
+  settings: ["Settings…", "设置…"], file: ["File", "文件"], newSession: ["New Session", "新建会话"],
+  openFolder: ["Open Folder…", "打开文件夹…"], goAnywhere: ["Go Anywhere…", "快速跳转…"], edit: ["Edit", "编辑"],
+  find: ["Find…", "查找…"], findNext: ["Find Next", "查找下一个"], findPrevious: ["Find Previous", "查找上一个"],
+  view: ["View", "视图"], files: ["Files", "文件"], git: ["Git", "Git"], terminal: ["Terminal", "终端"],
+  inbox: ["Inbox", "收件箱"], serviceHealth: ["Service Health", "服务状态"],
+  toggleSidebar: ["Toggle Sidebar", "切换侧栏"], help: ["Help", "帮助"],
+  serviceRecovery: ["Service Health & Recovery", "服务状态与恢复"],
+  checkUpdates: ["Check for Updates…", "检查更新…"],
+};
+// The languages freehand.i18n knows as "zh"; anything else, and any file that cannot be read, is English.
+const ZH_WORDS = ["zh", "zh-cn", "zh_cn", "zh-hans", "zh-hans-cn", "cn", "chinese", "简体中文", "中文"];
+
+function interfaceLanguage() {
+  try {
+    const home = process.env.FREEHAND_HOME || path.join(os.homedir(), ".freehand");
+    const saved = JSON.parse(fs.readFileSync(path.join(home, "config.json"), "utf8"));
+    const value = typeof saved?.language === "string" ? saved.language.trim().toLowerCase() : "";
+    return ZH_WORDS.includes(value) ? "zh" : "en";
+  } catch {
+    return "en";                                      // no settings yet, or unreadable: English, as the CLI does
+  }
+}
+
 function buildMenu() {
   const mac = process.platform === "darwin";
+  const chinese = interfaceLanguage() === "zh";
+  const t = (key) => MENU_WORDS[key][chinese ? 1 : 0];
   const shortcuts = readState().shortcuts || {};
   const accelerator = (name, fallback) => (shortcuts[name] || fallback).replace("Mod", "CmdOrCtrl");
-  const settings = { label: "Settings…", accelerator: accelerator("settings", "Mod+,"), click: () => tell("settings") };
+  const settings = { label: t("settings"), accelerator: accelerator("settings", "Mod+,"), click: () => tell("settings") };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(mac ? [{ role: "appMenu", submenu: [{ role: "about" }, { type: "separator" }, settings,
                                              { type: "separator" }, { role: "hide" }, { role: "hideOthers" },
                                              { role: "unhide" }, { type: "separator" }, { role: "quit" }] }] : []),
-    { label: "File", submenu: [
-      { label: "New Session", accelerator: accelerator("new", "Mod+N"), click: () => tell("new") },
-      { label: "Open Folder…", accelerator: "CmdOrCtrl+O",
+    { label: t("file"), submenu: [
+      { label: t("newSession"), accelerator: accelerator("new", "Mod+N"), click: () => tell("new") },
+      { label: t("openFolder"), accelerator: "CmdOrCtrl+O",
         click: async () => { const folder = await pickFolder(); if (folder) tell("folder", folder); } },
-      { label: "Go Anywhere…", accelerator: accelerator("switcher", "Mod+K"), click: () => tell("find") },
+      { label: t("goAnywhere"), accelerator: accelerator("switcher", "Mod+K"), click: () => tell("find") },
       ...(mac ? [] : [{ type: "separator" }, settings, { type: "separator" }, { role: "quit" }]),
     ] },
-    { label: "Edit", submenu: [
+    { label: t("edit"), submenu: [
       { role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" },
       { role: "paste" }, { role: "selectAll" }, { type: "separator" },
       // Electron has no find of its own: the page's looks through the conversation, folded work included
-      { label: "Find…", accelerator: "CmdOrCtrl+F", click: () => tell("findtext") },
-      { label: "Find Next", accelerator: "CmdOrCtrl+G", click: () => tell("findnext") },
-      { label: "Find Previous", accelerator: "CmdOrCtrl+Shift+G", click: () => tell("findprev") },
+      { label: t("find"), accelerator: "CmdOrCtrl+F", click: () => tell("findtext") },
+      { label: t("findNext"), accelerator: "CmdOrCtrl+G", click: () => tell("findnext") },
+      { label: t("findPrevious"), accelerator: "CmdOrCtrl+Shift+G", click: () => tell("findprev") },
     ] },
-    { label: "View", submenu: [
-      ...[["files", "Files", "Alt+1"], ["git", "Git", "Alt+2"], ["terminal", "Terminal", "Alt+3"],
-        ["tasks", "Inbox", "Alt+4"], ["health", "Service Health", "Alt+5"]].map(([key, label, fallback]) => ({
-          label, accelerator: accelerator(key, fallback), click: () => tell("workbench", key),
+    { label: t("view"), submenu: [
+      ...[["files", "files", "Alt+1"], ["git", "git", "Alt+2"], ["terminal", "terminal", "Alt+3"],
+        ["tasks", "inbox", "Alt+4"], ["health", "serviceHealth", "Alt+5"]].map(([key, word, fallback]) => ({
+          label: t(word), accelerator: accelerator(key, fallback), click: () => tell("workbench", key),
         })),
-      { type: "separator" }, { label: "Toggle Sidebar", accelerator: accelerator("sidebar", "Mod+B"),
+      { type: "separator" }, { label: t("toggleSidebar"), accelerator: accelerator("sidebar", "Mod+B"),
         click: () => tell("sidebar") },
                                { type: "separator" }, { role: "reload" }, { role: "toggleDevTools" },
                                { type: "separator" },
                                { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" },
                                { type: "separator" }, { role: "togglefullscreen" }] },
     { role: "windowMenu" },
-    { label: "Help", submenu: [
-      { label: "Service Health & Recovery", click: () => tell("workbench", "health") },
-      { label: "Check for Updates…", click: async () => {
+    { label: t("help"), submenu: [
+      { label: t("serviceRecovery"), click: () => tell("workbench", "health") },
+      { label: t("checkUpdates"), click: async () => {
         const result = await checkUpdates();
         dialog.showMessageBox(win, { type: "info", message: result.message });
       } },

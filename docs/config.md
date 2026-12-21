@@ -372,6 +372,8 @@ See [Trust and permissions](usage.md#trust-and-permissions).
 
 | Key | Values | Default | Meaning |
 |---|---|---|---|
+| `language` | `en`, `zh` | `en` | the interface language of Freehand's own words: the terminal (`/language`),
+the command line and the web/desktop page; model replies stay in the language you write in. `FREEHAND_LANGUAGE` overrides it for one process |
 | `theme` | `dark`, `light`, `auto` | asked of the terminal | written by `/theme`; `auto` asks the terminal at every start |
 | `editor_mode` | `emacs`, `vim` | `emacs` | the input's keys; written by `/vim` |
 | `mouse` | `true`, `false` | `true` | `false` leaves selection and scrolling to the terminal; written by `/mouse` |

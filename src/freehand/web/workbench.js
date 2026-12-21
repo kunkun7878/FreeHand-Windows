@@ -2567,7 +2567,13 @@
       const px = Math.min(22, Math.max(12, Number(prefs.size) || 14));
       const sizes = [...new Set([12, 13, 14, 15, 16, 17, 18, 20, 22, px])].sort((a, b) => a - b);
       const fontSize = select(sizes.map((n) => [String(n), `${n} px`]), String(px), (v) => change("size", Number(v)));
-      const language = select([["en", "English"], ["zh", "简体中文"]], prefs.language, (v) => change("language", v));
+      // the language is the server's too (config.json), so the terminal and the desktop menu follow the same one
+      const language = select([["en", "English"], ["zh", "简体中文"]], prefs.language, async (v) => {
+        change("language", v);                          // at once, before the server has it
+        try { await api("/api/settings", { key: "language", value: v, ...locationBody() }); }
+        catch (err) { toast(err.message); }
+        if (active(body)) open("appearance");
+      });
       font.setAttribute("aria-label", "Font"); fontSize.setAttribute("aria-label", "Font size");
       language.setAttribute("aria-label", "Language");
       body.append(el("h3", "", tr("Appearance", "外观")),
@@ -2742,4 +2748,14 @@
     })) };
   applyAppearance();
   syncKeys();
+  // The chosen language is a setting of the machine, not only of this browser: one that has never picked a language
+  // itself takes the server's (the terminal's, another window's, the desktop menu's).
+  (async () => {
+    const kept = recall("freehand.appearance", null);
+    if (kept && typeof kept === "object" && typeof kept.language === "string") return;
+    const values = (await api(withCwd("/api/settings")).catch(() => null))?.values || {};
+    if (!["en", "zh"].includes(values.language) || prefs.language === values.language) return;
+    prefs.language = values.language;
+    applyAppearance();
+  })();
 })();

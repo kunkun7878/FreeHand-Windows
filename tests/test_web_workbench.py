@@ -15,6 +15,25 @@ chrome_page = e2e.chrome_page
 client = wb.client
 
 
+def test_the_interface_language_is_a_setting_the_page_saves(client):
+    """The Appearance language choice is the machine's setting too (config.json), so the terminal and the desktop
+    menu follow it. It is no model setting: unknown languages are refused, and unset means English."""
+    assert client.request("/api/settings")[1]["values"]["language"] is None
+    assert client.request("/api/state")[1]["language"] == "en"            # unset: the CLI's default, English
+    status, shown = client.request("/api/settings", {"key": "language", "value": "zh"})
+    assert status == 200 and shown["values"]["language"] == "zh"
+    assert session.read_settings()["language"] == "zh"
+    assert client.request("/api/state")[1]["language"] == "zh"
+    assert client.request("/api/settings", {"key": "language", "value": "fr"})[0] == 400
+    assert client.request("/api/settings", {"key": "language", "value": "zh-CN"})[0] == 400
+    assert session.read_settings()["language"] == "zh"                      # a refused value changes nothing
+    assert client.request("/api/settings", {"key": "language", "value": "en"})[1]["values"]["language"] == "en"
+    assert client.request("/api/state")[1]["language"] == "en"
+    assert client.request("/api/settings", {"key": "language", "value": None})[1]["values"]["language"] is None
+    assert "language" not in session.read_settings()
+    assert client.request("/api/state")[1]["language"] == "en"            # back to the default
+
+
 def start(page, client, sid):
     page.navigate(server.address(client.httpd, client.hub) + "#" + sid)
     page.wait_for(f"view.session === {json.dumps(sid)} && Boolean(view.state) && Boolean(window.freehandWorkbench)")
