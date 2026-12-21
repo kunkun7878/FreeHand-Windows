@@ -634,6 +634,26 @@ code.math.display.m-src { display: block; text-align: left; padding: 8px 12px; b
 #hint { display: flex; justify-content: space-between; gap: 12px; font-size: 11.5px; color: var(--faint);
         padding: 6px 6px 0; min-height: 24px; }
 
+/* the session's tally under the hint row: turns and steps, tokens and cache reads, the context window's share,
+   and how long the session has existed. One row, faint like the hint, numbers aligned */
+#meter { display: flex; align-items: center; gap: 14px; padding: 2px 6px 0; font-size: 11.5px; color: var(--muted);
+         font-variant-numeric: tabular-nums; white-space: nowrap; }
+#meter[hidden] { display: none; }
+#meter .m-group { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+#meter .m-group > span:not(.m-ring) { overflow: hidden; text-overflow: ellipsis; }
+#meter .i { width: 13px; height: 13px; color: var(--faint); flex: none; }
+#meter .m-gap { flex: 1; }
+#meter .m-ring { flex: none; width: 13px; height: 13px; border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--share) * 1%), var(--fill-strong) 0);
+  -webkit-mask: radial-gradient(circle, transparent 3.5px, #000 4px);
+  mask: radial-gradient(circle, transparent 3.5px, #000 4px); }
+#meter .m-ring.warn { background: conic-gradient(var(--amber) calc(var(--share) * 1%), var(--fill-strong) 0); }
+#meter .m-ring.low { background: conic-gradient(var(--red) calc(var(--share) * 1%), var(--fill-strong) 0); }
+@media (max-width: 640px) {
+  #meter { flex-wrap: wrap; row-gap: 2px; gap: 4px 14px; }
+  #meter .m-gap { display: none; }
+}
+
 .menu { position: absolute; left: 24px; right: 24px; bottom: 100%; margin-bottom: 6px; background: var(--raised);
         border: 1px solid var(--hair); border-radius: 12px; box-shadow: var(--shadow); padding: 5px; z-index: 5;
         max-height: 300px; overflow-y: auto; }

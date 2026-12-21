@@ -522,6 +522,14 @@
     [/^(.+), given to the model at the start of every conversation$/, "$1，在每个会话开始时交给模型"],
     [/^Not written yet\. Write (.+) and the model reads it at the start of every conversation\.$/,
       "尚未创建。写好 $1 后，模型会在每个会话开始时读取。"],
+    // the session's usage bar under the composer: turns and steps, the pace, the tokens and cache reads
+    [/^(\d+) turns? · (\d+) steps? · (\d[\d,.]*) tok\/s$/, "$1 轮 $2 步 · $3 tok/s"],
+    [/^(\d+) turns? · (\d+) steps?$/, "$1 轮 $2 步"],
+    [/^([\d.]+[KM]? tok) · (\d+)% cached$/, "$1 · 缓存命中 $2%"],
+    [/^(\d+) turns? · model calls: (\d+) · tool calls: (\d+)$/, "$1 轮 · 模型调用 $2 次 · 工具调用 $3 次"],
+    [/^([\d.]+[KM]?) of ([\d.]+[KM]?) tokens in context$/, "$1 / $2 tok 上下文"],
+    [/^Since this session was created$/, "自本会话创建起"],
+    [/^(\d+)% of the context window$/, "上下文窗口占 $1%"],
   );
   const originals = new WeakMap();
   let language = "en", scheduled = false;

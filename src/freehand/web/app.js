@@ -48,6 +48,10 @@ const ICONS = {
   prompt: "M5 7.5l4.5 4.5L5 16.5M12 17h7", columns: "M4 5h16v14H4zM12 5v14",
   wrap: "M4 6h16M4 12h12.5a3 3 0 0 1 0 6H13M15 16l-2 2 2 2M4 18h5",
   checkCircle: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 12.5l2.5 2.5 4.5-5",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+  database: "M12 4c3.9 0 7 1.1 7 2.5S15.9 9 12 9 5 7.9 5 6.5 8.1 4 12 4zM5 6.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5"
+    + "M5 11.5v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5",
+  gauge: "M4.5 16.5a9 9 0 1 1 15 0M12 13l3.5-4",
 };
 const icon = (name) => {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -391,7 +395,7 @@ const when = (ts) => {
     : s < 7 * 86400 ? `${Math.round(s / 86400)}d`
       : new Date(ts * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };
-const baseName = (path) => path.split("/").filter(Boolean).pop() || "/";
+const baseName = (path) => path.split(/[\\/]/).filter(Boolean).pop() || "/";
 // "none" is thinking off; a model that only turns thinking on or off is offered ["none", "high"]: off and on.
 const effortName = (effort, offered) => (effort === "none" ? "Off"
   : effort === "high" && offered?.length === 2 && offered[0] === "none" ? "On"
@@ -2963,7 +2967,68 @@ function drawModel() {
   chip.hidden = !from.model;
 }
 
+// The bar under the composer: the session's tally so far — turns and steps (model calls), tokens a second of model
+// time, the tokens every call used and how many came from the cache, the share of the context window in use, and how
+// long the session has existed. Built on state; the clock ticks on its own without a state poll.
+function drawMeter() {
+  const meter = $("meter"), st = view.state;
+  if (!meter) return;
+  if (!st) { meter.hidden = true; return; }
+  meter.hidden = false;
+  view.meterAt = { at: Date.now(), elapsed: Number.isFinite(st.elapsed_s) ? st.elapsed_s : null };
+  const part = (glyph) => { const span = el("span", "m-group"); if (glyph) span.append(icon(glyph)); return span; };
+  const children = [];
+  // turns and steps, then the pace: the output tokens of the session over the model's own time waiting
+  const paced = Number(st.model_latency_s) > 0 && Number(st.output_tokens) > 0
+    ? Math.round(Number(st.output_tokens) / Number(st.model_latency_s)) : 0;
+  const run = part("gauge");
+  run.append(el("span", "", `${plural(Number(st.turns) || 0, "turn")} · ${plural(Number(st.steps) || 0, "step")}`
+    + (paced ? ` · ${paced} tok/s` : "")));
+  run.title = `${plural(Number(st.turns) || 0, "turn")} · model calls: ${Number(st.steps) || 0}`
+    + ` · tool calls: ${Number(st.tool_calls) || 0}`;
+  children.push(run);
+  // every token the session spent; and of the input, how much the service read from its cache
+  const input = Number(st.input_tokens) || 0, output = Number(st.output_tokens) || 0;
+  const cached = Number(st.cached_tokens) || 0;
+  const spent = part("database");
+  spent.append(el("span", "", `${tokens(input + output)} tok`
+    + (input ? ` · ${Math.round(100 * cached / input)}% cached` : "")));
+  spent.title = [input ? `in ${input.toLocaleString()}${cached ? ` (${cached.toLocaleString()} cached)` : ""}` : "",
+    output ? `out ${output.toLocaleString()}` : "", st.cost || ""].filter(Boolean).join(" · ");
+  children.push(spent);
+  children.push(el("span", "m-gap"));
+  // how long the session has existed, ticking while the page is open
+  const age = view.meterAt.elapsed !== null ? part("clock") : null;
+  if (age) {
+    const text = el("span", "", duration(view.meterAt.elapsed));
+    text.id = "meter-age";
+    age.append(text);
+    age.title = "Since this session was created";
+    children.push(age);
+  }
+  // the context window: a ring filled to the share the last request used, and the share in words beside it
+  const share = Number.isFinite(st.context_share) ? Math.min(1, Math.max(0, st.context_share)) : null;
+  if (share !== null) {
+    const ctx = part("");
+    const ring = el("span", "m-ring" + (share >= 0.9 ? " low" : share >= 0.75 ? " warn" : ""));
+    ring.style.setProperty("--share", String(Math.round(share * 100)));
+    ctx.append(ring, el("span", "", `${Math.round(share * 100)}%`));
+    ctx.title = st.context_window ? `${tokens(st.context_tokens)} of ${tokens(st.context_window)} tokens in context` : "";
+    ctx.setAttribute("aria-label", ctx.title || `${Math.round(share * 100)}% of the context window`);
+    children.push(ctx);
+  }
+  meter.replaceChildren(...children);
+}
+
+// the age of the session keeps counting between state polls: only its own text is touched
+setInterval(() => {
+  if (!view.meterAt || view.meterAt.elapsed === null) return;
+  const node = $("meter-age");
+  if (node) node.textContent = duration(view.meterAt.elapsed + (Date.now() - view.meterAt.at) / 1000);
+}, 1000);
+
 function hint() {
+  drawMeter();
   const busy = view.state && view.state.busy;
   const stopping = busy && view.state && view.state.stopping;
   const left = stopping ? "Stopping…"

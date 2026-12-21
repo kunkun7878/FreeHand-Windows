@@ -561,10 +561,13 @@
         }
         // the folder as the steps from the top one, each a way back up
         const steps = [];
-        const inside = folder.startsWith(data.root) ? folder.slice(data.root.length).split("/").filter(Boolean) : [];
+        // paths come back in the platform's own separator (backslashes on Windows): split on either, and join a
+        // target with the separator the root is written in
+        const separator = data.root.includes("\\") ? "\\" : "/";
+        const inside = folder.startsWith(data.root) ? folder.slice(data.root.length).split(/[\\/]+/).filter(Boolean) : [];
         const top = root === "session" ? tr("Conversation data", "会话数据") : baseName(data.root) || data.root;
         [top, ...inside].forEach((name, i) => {
-          const target = [data.root, ...inside.slice(0, i)].join("/");
+          const target = [data.root, ...inside.slice(0, i)].join(separator);
           if (i) steps.push(el("span", "crumb-sep", "/"));
           const step = button(name, () => { folder = target; return load(); }, "crumb");
           step.title = target;

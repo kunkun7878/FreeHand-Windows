@@ -16,6 +16,7 @@ import threading
 import time
 import uuid
 from collections import deque
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, NamedTuple
 
@@ -458,6 +459,15 @@ class Controller:
                 "context_tokens": m.get("last_context_tokens") or 0, "context_window": cfg.get("context_window"),
                 "context_share": ui.context_share(self.agent), "cost": ui.cost_text(self.agent, long=False),
                 "model_calls": m.get("model_calls", 0),
+                # the session's own tally for the page's usage bar: turns (messages the person sent), steps (model
+                # calls), tool calls, the tokens and cache reads of every call, and how long the session has existed
+                "turns": len(self.messages()), "steps": m.get("model_calls", 0),
+                "tool_calls": m.get("tool_calls", 0), "input_tokens": m.get("input_tokens", 0),
+                "output_tokens": m.get("output_tokens", 0), "cached_tokens": m.get("cached_tokens", 0),
+                "cache_write_tokens": m.get("cache_write_tokens", 0),
+                "model_latency_s": m.get("model_latency_s", 0.0),
+                "cost_usd": m.get("cost_usd", 0.0), "cost_known": bool(m.get("cost_known", True)),
+                "elapsed_s": _session_age_s(info),
                 "since": self.asked_at if self.busy else self.elsewhere_since if self.elsewhere else None,
                 "steer": bool(hasattr(self.agent.provider, "steerable") and self.agent.provider.steerable(self.agent)),
                 "commands": m.get("bash_calls", 0), "items": len(self.agent.items),
@@ -1329,3 +1339,16 @@ class Controller:
             session.save_session_setting(self.agent.cfg, key, value)
         else:
             session.save_setting(key, value)
+
+
+def _session_age_s(info: dict[str, Any]) -> float | None:
+    """Seconds since the session was created (session.json's "created": "2026-12-21T20:42:31+0800"), or None
+    when the file carries no stamp (an old or copied session)."""
+    created = info.get("created")
+    if not isinstance(created, str) or not created:
+        return None
+    try:
+        started = datetime.strptime(created, "%Y-%m-%dT%H:%M:%S%z").timestamp()
+    except (ValueError, OverflowError):
+        return None
+    return max(0.0, time.time() - started)
