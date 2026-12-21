@@ -110,6 +110,8 @@ class Bridge:
                                     text=True, encoding="utf-8", env={**pylaunch.child_env(env), "PYTHONUNBUFFERED": "1"}, start_new_session=os.name != "nt")
         except OSError:
             raise CopilotError("Could not start the Copilot SDK adapter. " + INSTALL) from None
+        if winplat is not None and winplat.IS_WIN:
+            winplat.attach_job(proc)                  # kill_tree kills the tree through a Job Object on Windows
         self.process = proc
         atexit.register(self.close)
         events: Any = queue.Queue()

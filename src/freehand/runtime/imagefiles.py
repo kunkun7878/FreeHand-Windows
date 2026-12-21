@@ -86,6 +86,8 @@ def local_data(raw: str, workdir: Path, home: Path | None = None, limit: int = M
         if url.netloc.lower() not in ("", "localhost") or not url.path.startswith("/"):
             raise ValueError("not a local file URL.")
         raw = urllib.parse.unquote(url.path, errors="strict")
+        if os.name == "nt" and re.match(r"^/[A-Za-z]:", raw):   # file:///C:/... -> C:/...
+            raw = raw[1:]
     if "\x00" in raw:
         raise ValueError("local image path contains a NUL byte.")
     path = (workdir / Path(raw).expanduser()).resolve()

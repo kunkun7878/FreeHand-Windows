@@ -187,6 +187,8 @@ class Slot:
                     self.proc = subprocess.Popen(command, env=pylaunch.child_env(),
                                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                                  stderr=subprocess.DEVNULL, start_new_session=True)
+                    if winplat.IS_WIN:
+                        winplat.attach_job(self.proc)  # kill_tree uses the Job Object on Windows (no taskkill)
                     proc, replies = self.proc, self.replies
                     proc.stdin.write((json.dumps({"name": self.name, "spec": self.spec}) + "\n").encode())
 
