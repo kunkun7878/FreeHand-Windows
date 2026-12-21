@@ -824,6 +824,34 @@ class Handler(BaseHTTPRequestHandler):
     def json(self, payload: Any, status: int = 200) -> None:
         self.reply(status, json.dumps(payload, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
+    def _drain_body(self) -> None:
+        """Read and discard a small request body the reply refused, before the connection closes.
+
+        Windows sends a TCP reset when a socket with unread receive data is closed, which loses the reply the
+        client has not read yet; a refused POST would show up as a connection abort instead of the 403."""
+        try:
+            n = int((self.headers.get("Content-Length") or "0").strip())
+        except ValueError:
+            return
+        if n <= 0 or n > 65536:                 # only a small body: a large unread one still closes abruptly
+            return
+        old_timeout = self.connection.gettimeout()
+        try:
+            self.connection.settimeout(0.5)
+            remaining = n
+            while remaining > 0:
+                chunk = self.rfile.read(min(remaining, 8192))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except OSError:
+            pass
+        finally:
+            try:
+                self.connection.settimeout(old_timeout)
+            except OSError:
+                pass
+
     def body(self) -> dict[str, Any]:
         raw_len = (self.headers.get("Content-Length") or "0").strip()
         try:
@@ -1125,6 +1153,7 @@ class Handler(BaseHTTPRequestHandler):
             # the body is not read: the connection cannot carry another request, which would start inside it
             self.close_connection = True
             self.json({"error": "This request did not come from Freehand's own page.", "code": "forbidden"}, 403)
+            self._drain_body()
             return
         try:
             self.json(self.post([p for p in urllib.parse.urlsplit(self.path).path.split("/") if p], self.body()))
@@ -1132,6 +1161,8 @@ class Handler(BaseHTTPRequestHandler):
             if exc.status in (400, 413):              # perhaps refused before the body was read: as above
                 self.close_connection = True
             self.json(exc.payload, exc.status)
+            if self.close_connection:
+                self._drain_body()
         except workbench.WorkbenchError as exc:
             self.json({"error": str(exc), "code": exc.code}, exc.status)
         except (ControlError, session.SettingsError) as exc:
