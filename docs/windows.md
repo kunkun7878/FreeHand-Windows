@@ -130,6 +130,9 @@ Check for updates**, as in [desktop/README.md](../desktop/README.md).
 - **`"notify": "system"` rings the terminal bell on Windows.** The system notification is macOS-only; the bell works
   everywhere.
 - **No Git Bash and no PowerShell** is reported by the `bash` tool as an error, not worked around.
+- **`freehand acp` is not available on Windows.** Its JSON-RPC transport relies on POSIX non-blocking pipes
+  and `select(2)` on them; the command exits with an explanation. Use WSL2 for an editor integration, or
+  `freehand web`/the desktop app for the interface.
 
 ## Development and CI
 

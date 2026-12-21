@@ -140,9 +140,10 @@ Opening an ACP session does not automatically trust its project. Existing Freeha
 whether project instructions and skills are included, exactly as with other session entry points. Run Freehand
 interactively in the project if you want to make that trust decision. See [security.md](security.md).
 
-Freehand runs natively on macOS, Linux and Windows x64 (see [windows.md](windows.md)). In WSL the agent, `cwd`,
-command paths and loopback MCP endpoint must be reachable from the same environment; a Windows host's `127.0.0.1`
-is not necessarily the agent's.
+`freehand acp` runs on macOS and Linux, including Linux under WSL2; native Windows is not supported yet (the
+stdio transport uses POSIX non-blocking pipes). On Windows run it inside WSL. In WSL the agent, `cwd`,
+command paths and loopback MCP endpoint must be reachable from the same environment; a Windows host's
+`127.0.0.1` is not necessarily the agent's. See [windows.md](windows.md) for the other interfaces.
 
 ## Verification
 

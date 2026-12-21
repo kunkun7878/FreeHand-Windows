@@ -421,6 +421,10 @@ class Stdio:
 
 
 def run(overrides: dict[str, Any] | None = None) -> int:
+    if os.name != "posix":
+        sys.stderr.write("freehand acp requires macOS or Linux: its JSON-RPC transport relies on POSIX non-blocking "
+                         "pipes and select(2) on them. On Windows use WSL2, or `freehand web` for the interface.\n")
+        return 1
     wire = Stdio()
     server = Server(wire.send, overrides)
     buffer = b""

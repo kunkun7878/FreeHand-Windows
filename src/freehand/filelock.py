@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import os
 
-__all__ = ["LOCK_SH", "LOCK_EX", "LOCK_NB", "LOCK_UN", "flock"]
+__all__ = ["LOCK_SH", "LOCK_EX", "LOCK_NB", "LOCK_UN", "flock", "open_shared"]
 
 if os.name == "posix":
     import fcntl as _fcntl
@@ -103,3 +103,29 @@ else:  # nt (and anything else without fcntl)
         ok = _LockFileEx(handle, flags, 0, 1, 0, ctypes.byref(ov))
         if not ok:
             _raise_last(ctypes.get_last_error())
+
+
+if os.name == "posix":
+    def open_shared(path):
+        """Open ``path`` read/write (creating it) with the plain POSIX flags Freehand used for lock files."""
+        return os.open(path, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
+else:
+    _CreateFileW = _kernel32.CreateFileW
+    _CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                             wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    _CreateFileW.restype = wintypes.HANDLE
+    _INVALID_HANDLE = wintypes.HANDLE(-1).value
+    _GENERIC_READ_WRITE = 0x80000000 | 0x40000000
+    _FILE_SHARE_ALL = 0x1 | 0x2 | 0x4          # read, write and *delete*
+    _OPEN_ALWAYS = 4
+    _FILE_ATTRIBUTE_NORMAL = 0x80
+
+    def open_shared(path):
+        """Open ``path`` read/write (creating it) with delete sharing: a session folder can still be removed while
+        its lock is held (Windows refuses to delete a file whose open handle withheld delete sharing). Renaming the
+        parent directory is still refused by Windows; callers that move such a directory handle that case."""
+        handle = _CreateFileW(os.fspath(path), _GENERIC_READ_WRITE, _FILE_SHARE_ALL, None, _OPEN_ALWAYS,
+                              _FILE_ATTRIBUTE_NORMAL, None)
+        if handle is None or handle == _INVALID_HANDLE:
+            raise ctypes.WinError(ctypes.get_last_error())
+        return msvcrt.open_osfhandle(handle, os.O_RDWR)

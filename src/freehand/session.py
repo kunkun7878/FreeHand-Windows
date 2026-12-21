@@ -759,9 +759,9 @@ def locked(d: Path) -> Iterator[None]:
     # A session that never ran has no lock yet. Create it only inside the managed session folder.
     lock = safepath.check_within(sessions_dir(), d / ".state" / "session.lock")
     lock.parent.mkdir(exist_ok=True)
-    # O_NOFOLLOW keeps a link from being taken for the lock file. Windows has no such flag (and no symlink to
-    # replace a file here without the privilege to create one), so the open is the same without it.
-    with os.fdopen(os.open(lock, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600), "r+") as f:
+    # O_NOFOLLOW keeps a link from being taken for the lock file. Windows has no such flag; there the handle is
+    # opened with delete sharing so the session folder can still be removed while its lock is held.
+    with os.fdopen(fcntl.open_shared(lock), "r+") as f:
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -773,8 +773,14 @@ def locked(d: Path) -> Iterator[None]:
 def trash(d: Path) -> Path:
     """Take a session out of every list by moving it to trash/ under Freehand's home (as the web's delete does):
     not deleted, so a mistake can be undone by moving it back. Refused while a turn runs in it elsewhere."""
+    if os.name != "nt":
+        with locked(d):
+            return _move_to_trash(d)
+    # Windows cannot rename a folder while a file inside it is open, so the lock is taken to refuse a session that
+    # another Freehand is working in (incl. ours, through the same lock) and released before the move.
     with locked(d):
-        return _move_to_trash(d)
+        pass
+    return _move_to_trash(d)
 
 
 def _move_to_trash(d: Path) -> Path:
